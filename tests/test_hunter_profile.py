@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from conftest import Clock, as_parts, skill_info
+from conftest import Clock, as_parts, hunt_of, skill_info
 from test_classplay import SoundGame, StruckBot, me
 
-from unclefarmer.engine import classplay, combat, combos
+from unclefarmer.engine import classplay, combat, combos, hazards
 from unclefarmer.engine.combat import SkillBook
 
 HUNTER_KEYS = ["Arcane Shot", "Aimed Shot", "Multi Shot", "Rapid Arrows", "Marked Shot", "Burst Shot",
@@ -135,29 +135,29 @@ def test_the_count_behind_an_area_pick_goes_to_its_cast_record(clock: Clock, mon
 def test_a_mark_read_before_the_last_death_is_not_sure(clock: Clock) -> None:
     _g, _b, sb = book(clock)
     sb.pts, sb.pts_at, sb.pts_delta = 2, clock.now - 1, 0
-    assert sb.sure_marks(clock.now) == 2
+    assert hunt_of(sb).sure_marks(clock.now) == 2
     sb.forget_target(-5)                                             # our target died after that reading
-    assert sb.sure_marks(clock.now) == 0
+    assert hunt_of(sb).sure_marks(clock.now) == 0
     assert not sb.affordable(sb.skill("Burst Shot") or {}, clock.now)
     sb.pts_at = clock.now + 0.5                                       # a new reading after the death
-    assert sb.sure_marks(clock.now + 1) == 2
+    assert hunt_of(sb).sure_marks(clock.now + 1) == 2
 
 
 def test_a_monster_we_hit_dying_counts_as_a_death_another_ones_doesnt(clock: Clock) -> None:
     _g, _b, sb = book(clock)
     sb.pts, sb.pts_at, sb.pts_delta = 1, clock.now - 1, 0
     sb._note_downed([[-8, 0]], clock.now)                            # another player's kill in sight
-    assert sb.sure_marks(clock.now) == 1                              # no mark of ours went with it
-    sb.hit_by_us[-9] = clock.now - 2                                  # an area shot of ours hit this one
+    assert hunt_of(sb).sure_marks(clock.now) == 1                              # no mark of ours went with it
+    hunt_of(sb).hit_by_us[-9] = clock.now - 2                                  # an area shot of ours hit this one
     sb._note_downed([[-9, 0]], clock.now)
-    assert sb.sure_marks(clock.now) == 0
+    assert hunt_of(sb).sure_marks(clock.now) == 0
 
 
 def test_no_reading_or_no_mark_is_no_shot(clock: Clock) -> None:
     _g, _b, sb = book(clock)
-    assert sb.sure_marks(clock.now) == 0
+    assert hunt_of(sb).sure_marks(clock.now) == 0
     sb.pts, sb.pts_at = 0, clock.now
-    assert sb.sure_marks(clock.now) == 0
+    assert hunt_of(sb).sure_marks(clock.now) == 0
 
 
 def test_marks_are_weighed_like_an_area_attack(clock: Clock) -> None:
@@ -172,7 +172,7 @@ def test_marks_are_weighed_like_an_area_attack(clock: Clock) -> None:
 def test_a_target_past_our_reach_takes_the_longer_shot_on_a_sure_mark(clock: Clock) -> None:
     _g, _b, sb = book(clock, ["Arcane Shot", "Marked Shot"])
     sb.pts, sb.pts_at, sb.pts_delta = 1, clock.now, 0
-    assert sb.base_range() == 20.0
+    assert hunt_of(sb).base_range() == 20.0
     far = view(sb, [mob(0, 25)])
     assert (sb._attack_choice(far, 1) or {}).get("name") == "Marked Shot"
     assert (sb._attack_choice(far, 0) or {}).get("name") != "Marked Shot"
@@ -189,7 +189,7 @@ def test_a_drifting_target_is_kept_only_on_a_sure_mark(clock: Clock) -> None:
 def test_marks_mean_nothing_to_another_class(clock: Clock) -> None:
     _g, _b, sb = book(clock, ["Fireball", "Fire Impact"])
     sb.pts, sb.pts_at = 3, clock.now
-    assert sb.sure_marks(clock.now) == 0 and not sb.extended_mark_shot(25.0, clock.now)
+    assert sb.hunt is None and not sb.extended_mark_shot(25.0, clock.now)
 
 
 # ---------------------------------------------------------------- P3: the trap at our feet
@@ -226,7 +226,7 @@ def test_vine_trap_is_heard_and_not_pressed_again_on_its_cooldown(clock: Clock) 
     assert sb.used.get("Vine Trap") == pytest.approx(clock.now - 0.13)
     clock.advance(10)
     view(sb, [mob(0, 2.0)], hp=70000)                                 # a fresh look: only the cooldown stops it
-    assert sb.strikers_within(3.5)
+    assert hunt_of(sb).strikers_within(3.5)
     assert sb.class_press(me(70000), clock.now, (False, 1)) is None   # 60 s cooldown
 
 
@@ -293,7 +293,7 @@ def test_an_old_look_puts_no_trap_down_between_fights(clock: Clock) -> None:
     view(sb, [mob(0, 2.0)], hp=30000)
     clock.advance(combat.LOOK_FRESH + 0.5)
     assert sb.emergency(me(30000), clock.now) is None
-    assert sb.strikers_within(5.0) == []
+    assert hunt_of(sb).strikers_within(5.0) == []
     _g, _b, sb = book(clock, striking=1)
     view(sb, [mob(0, 2.0)], hp=70000)
     sb.last_look_at = clock.now - combat.LOOK_FRESH - 0.5
@@ -359,7 +359,7 @@ def test_our_casts_note_whom_they_hit(clock: Clock) -> None:
     sb.confirm = True
     sb._fold_cast({"t": int(clock.now * 1000), "caster": 1, "skill": "Multi Shot",
                    "hits": [[-5, 3, 100], [-6, 2, 0], [-7, 3, 100]]}, 1)
-    assert set(sb.hit_by_us) == {-5, -7}                               # the dodge (2) marked nothing
+    assert set(hunt_of(sb).hit_by_us) == {-5, -7}                               # the dodge (2) marked nothing
 
 
 def test_no_emergency_control_at_a_dead_or_another_target(clock: Clock) -> None:
@@ -380,6 +380,49 @@ def test_no_emergency_control_at_a_dead_or_another_target(clock: Clock) -> None:
     sb = ready()
     sb.forget_the_map()
     assert sb.emergency(me(30000), clock.now) is None
+
+
+def test_a_monster_near_us_under_60_percent_is_jumped_away_from(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no swing seen, so not the kite: the jump of a bad moment."""
+    def reach() -> float:
+        return 20.0
+    for hp, expected in ((50000, "Escape"), (70000, "Arcane Shot")):
+        _g, b, sb = book(clock, ["Arcane Shot", "Escape"], profile={"emergency_below": 30})
+        monkeypatch.setattr(b, "reach", reach, raising=False)
+        mobs = [mob(0, 2.0)]
+        got = sb.pick({"self": me(hp), "entities": [me(hp)] + mobs}, mobs[0])
+        assert isinstance(got, tuple) and got[1] == expected, (hp, got)
+
+
+def test_no_jump_when_it_would_land_in_a_danger_zone(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    _g, _b, sb = book(clock, ["Arcane Shot", "Escape"], profile={"skill_use": {"Escape": "ready"}})
+
+    def lands(*_a: object) -> bool:
+        return False
+    for zone in (False, True):
+        def jumps(*_a: object) -> bool:
+            return zone
+        monkeypatch.setattr(hazards, "lands_by_zone", lands)
+        monkeypatch.setattr(hazards, "jumps_into_zone", jumps)
+        skills, wanted = sb._usable(sb.page(), False, clock.now)
+        skills, wanted = sb._away_from_zones(me(), mob(0, 5), skills, wanted)
+        for got in (skills, wanted):
+            assert ("Escape" in [x["name"] for x in got]) is not zone
+
+
+def test_the_marks_memory_stays_on_a_reread_and_the_hits_go_with_the_map(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Arcane Shot", "Marked Shot"])
+    sb.pts, sb.pts_at, sb.pts_delta = 1, clock.now - 1, 0
+    sb._fold_cast({"t": int((clock.now - 2) * 1000), "caster": 1, "skill": "Arcane Shot", "hits": [[-9, 3, 100]]}, 1)
+    sb.pts_delta = 0
+    sb.forget_target(-5)                                               # our target died after that reading
+    sb.reread()
+    assert hunt_of(sb).sure_marks(clock.now) == 0                               # still known
+    sb.pts_at = clock.now + 0.5
+    sb.forget_the_map()                                                # the ids mean other monsters now
+    clock.advance(1)
+    sb._note_downed([[-9, 0]], clock.now)
+    assert hunt_of(sb).sure_marks(clock.now) == 1                               # no monster of ours went
 
 
 def test_an_emergency_trap_whose_sound_cant_be_heard_is_never_pressed(clock: Clock) -> None:

@@ -21,7 +21,7 @@ import simgame
 from conftest import returning
 from unclefarmer import atlas, atlaslib, paths, settings, travel
 from unclefarmer.atlaslib import MapModel, cell_on, crosses_wall
-from unclefarmer.engine import combat, keepoff
+from unclefarmer.engine import hunter, keepoff
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts.dialogs import in_npc_talking_range
 from unclefarmer.engine.botparts.fighting import FightingMixin
@@ -259,8 +259,8 @@ def test_no_last_resort_goes_through_a_wall(tmp_path: Path, monkeypatch: pytest.
 
 def test_a_jump_keeps_to_the_way_the_walls_allow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     m = _tiny(tmp_path, monkeypatch, CORRIDOR, 1)
-    east = combat.jump_landing(m, {"x": 2.0, "y": 5.0}, {"x": 1.0, "y": 5.0}, 5.0)    # into the closed side
-    west = combat.jump_landing(m, {"x": 8.0, "y": 5.0}, {"x": 9.0, "y": 5.0}, 5.0)    # the open one
+    east = hunter.jump_landing(m, {"x": 2.0, "y": 5.0}, {"x": 1.0, "y": 5.0}, 5.0)    # into the closed side
+    west = hunter.jump_landing(m, {"x": 8.0, "y": 5.0}, {"x": 9.0, "y": 5.0}, 5.0)    # the open one
     assert east is None and west == (3.0, 5.0)
 
 

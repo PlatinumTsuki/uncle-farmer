@@ -17,9 +17,8 @@ import math
 from collections.abc import Callable, Generator
 from typing import TYPE_CHECKING, Any
 
-from . import beasts, bosses, classplay, combat, hazards, keepoff, poisonmap
+from . import beasts, bosses, classplay, combat, hazards, hunter, keepoff, poisonmap
 from ..i18n import _
-from .botparts.base import NPC_HP, snap_map
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -32,7 +31,6 @@ HIDE_LASTS = 10.0        # when the skill's text gives no time
 HIDE_GRACE = 0.5         # a boss's cast at us this long after our press: we are seen still
 GCD_WAIT = 3.0           # the longest a hide waits for the global cooldown
 HIDE_MARGIN = 0.2        # ... and this much more before its press
-JUMP_WAIT = 0.6          # for a jump to move us
 FRESH_MS = 15000         # a debuff count older than this says nothing
 STOPS = 4                # hides and jumps one walk off stops for, at most
 
@@ -77,7 +75,7 @@ class Flight:
         if kind == classplay.HIDE:
             self._hide(x)
         else:
-            self._jump(x)
+            hunter.jump_from_boss(self, x)
         return True
 
     # ---------------------------------------------------------------- one look of the walk
@@ -86,7 +84,7 @@ class Flight:
         now = self.bot.clock.time()
         held = self._held(me, now)
         self.short_of_hide = False
-        if not self._may_press(me):
+        if not self.may_press(me):
             return False
         self.book.read_casts(me.get("id"))       # (cooldowns, and the silent skills' sounds)
         snap = self.bot.snap()
@@ -122,7 +120,8 @@ class Flight:
                 x = self._ready(name, me, now)
             elif kind == classplay.JUMP and boss[1] <= combat.TARGET_REACH:
                 x = self._ready(name, me, now)
-                if x is not None and not (self._jump_clear(snap, boss[0]) and self._face(boss[0])):
+                if x is not None and not (hunter.jump_clear(self.bot, snap, boss[0])
+                                          and hunter.face(self.bot, boss[0])):
                     x = None
             if x is not None:
                 self.pending = (kind, x)
@@ -149,7 +148,7 @@ class Flight:
             return None
         return x
 
-    def _may_press(self, me: dict[str, Any]) -> bool:
+    def may_press(self, me: dict[str, Any]) -> bool:
         """The game takes a skill from us: alive, not in a safe zone, not on a Swift beast."""
         if getattr(self.bot, "walk_only", False) or me.get("hp", 1) <= 0:
             return False
@@ -184,66 +183,6 @@ class Flight:
         self.bot.log(_("{skill} while walking off from {boss}", skill=press[1], boss=self.boss))
         self.bot.key(press[0])
 
-    # ---------------------------------------------------------------- the jump (the Hunter's Escape)
-    def _jump_clear(self, snap: dict[str, Any], boss: dict[str, Any]) -> bool:
-        """The jump straight back from the boss goes over open ground: no wall, door, ledge or danger
-        zone, none of the player's no-go circles, nobody where we would pass, and no other boss or
-        elite it takes us nearer to."""
-        bot, me = self.bot, snap["self"]
-        m = hazards.ground(bot, snap_map(snap))
-        entities: list[dict[str, Any]] = snap.get("entities") or []
-        solid = frozenset((int(e["x"] + 0.5), int(e["y"] + 0.5)) for e in entities if e.get("id") != me.get("id")
-                          and (e.get("kind") in ("npc", "player") or (e.get("maxhp") or 0) >= NPC_HP))
-        land = combat.jump_landing(m, me, boss, combat.JUMP_BACK, solid=solid)
-        if land is None or hazards.jumps_into_zone(bot, me, boss, combat.JUMP_BACK):
-            return False
-        circles = bosses.player_no_go(bot)
-        ux, uy = (land[0] - me["x"]) / combat.JUMP_BACK, (land[1] - me["y"]) / combat.JUMP_BACK
-        for i in range(1, int(combat.JUMP_BACK / combat.JUMP_SAMPLE) + 1):
-            k = i * combat.JUMP_SAMPLE
-            x, y = int(me["x"] + ux * k + 0.5), int(me["y"] + uy * k + 0.5)
-            if (m.directional[y, x] or m.portal[max(0, y - 1):y + 2, max(0, x - 1):x + 2].any()
-                    or not bosses.clear_of((x, y), circles)):
-                return False
-        others = bosses.in_sight(snap) + bosses.elites_in_sight(bot, snap)
-        return all(math.hypot(land[0] - e["x"], land[1] - e["y"])
-                   >= min(math.hypot(me["x"] - e["x"], me["y"] - e["y"]), keepoff.NEAR)
-                   for e in others if e.get("id") != boss.get("id"))
-
-    def _face(self, boss: dict[str, Any]) -> bool:
-        """The boss is the game's target: the jump goes straight away from it. Selected by id when
-        the agent can."""
-        bot, tid = self.bot, boss.get("id")
-        if bot.ui().get("target") == tid:
-            return True
-        if not getattr(bot, "agent_act", False):
-            return False
-        return bot.select_target(boss) and bot.ui().get("target") == tid
-
-    def _jump(self, x: combat.Skill) -> None:
-        bot, book = self.bot, self.book
-        now = bot.clock.time()
-        snap = bot.snap()
-        me = snap["self"]
-        boss = bosses.nearest(snap)
-        if (boss is None or boss[1] > combat.TARGET_REACH or not self._may_press(me) or not book.ready(x, now)
-                or bot.dialog().get("open") or not self._jump_clear(snap, boss[0]) or not self._face(boss[0])):
-            return
-        press = book.press_support(x, now)
-        if press is None:
-            return
-        self.tried[x["name"]] = now
-        bot.log(_("{skill} while walking off from {boss}", skill=press[1], boss=self.boss))
-        bot.key(press[0])
-        bosses.note(bot, "jump", boss[0], boss[1])
-        end = bot.clock.time() + JUMP_WAIT
-        while bot.clock.time() < end:
-            bot.sleep(0.1)
-            at = bot.me()
-            if math.hypot(at["x"] - me["x"], at["y"] - me["y"]) >= combat.JUMP_BACK / 2:
-                break
-        book.read_casts(me.get("id"))
-
     # ---------------------------------------------------------------- the hide (the Elf's Invisibility)
     def _may_hide(self) -> bool:
         """Standing still a while does us no harm here: not on a poisoned map to leave, nor in a zone."""
@@ -267,7 +206,7 @@ class Flight:
         snap = bot.snap()
         me = snap["self"]
         now = bot.clock.time()
-        if self._boss_close(snap) or not self._may_press(me) or not book.ready(x, now) or bot.dialog().get("open"):
+        if self._boss_close(snap) or not self.may_press(me) or not book.ready(x, now) or bot.dialog().get("open"):
             return
         press = book.press_support(x, now)
         if press is None:

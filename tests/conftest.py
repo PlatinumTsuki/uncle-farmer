@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from unclefarmer.engine.bot import Bot as RealBot
     from unclefarmer.engine.botparts.parts import Parts
     from unclefarmer.engine.elf_combos import ElfFire
+    from unclefarmer.engine.hunter import Hunt
     from unclefarmer.engine.runner import Run
 
 ME = 1001
@@ -69,6 +70,12 @@ def elf_fire(sb: combat.SkillBook) -> ElfFire:
     """An Elf's skill book's free channel (engine/elf_combos.py)."""
     assert sb.fire is not None
     return sb.fire
+
+
+def hunt_of(sb: combat.SkillBook) -> Hunt:
+    """A Hunter's skill book's marks, traps and Escape (engine/hunter.py)."""
+    assert sb.hunt is not None
+    return sb.hunt
 
 
 P = ParamSpec("P")

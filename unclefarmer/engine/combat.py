@@ -27,7 +27,7 @@ from .. import applog, atlas, datafile, gamekeys, jsonio as json, sounds
 from ..link import AgentError
 from ..clock import clock_for
 from ..i18n import _
-from . import assassin, classplay, mage
+from . import assassin, classplay, hunter, mage
 from . import combos as combo_rules
 from . import elf_combos
 
@@ -80,11 +80,9 @@ BUFF_RETRY = 20.0        # a buff press the game didn't cast (no rage, no combos
 SPEED_WALK_MIN = 25      # a walk on foot this many steps long or more starts with a speed skill (Wind Step)
 LEAP_PAST_REACH = 1.0    # a leap to reach a monster (Leap Slash) only from this far past our own reach...
 LEAP_MARGIN = 0.5        # ... and this far inside the leap's range: positions are a moment old
-JUMP_BACK = 12.0         # tiles a jump backward (the Hunter's Escape) carries us, measured on 148 casts
 TARGET_REACH = 20.0      # tiles: the game itself sends no targeted skill at a target farther than this
 FREE_GUARD_BELOW = 90    # a free guard (Summon Spirit) goes up under attack once HP is below this %
 POINTS_FRESH = 6.0       # a T-key reading (rage, marks, combos) older than this isn't trusted
-BASE_RANGE = 20.0        # a ranged class's reach when no base attack on our keys gives one (Arcane Shot's)
 REFUSED_WAIT = 3.0       # a skill the game wouldn't cast for a whole burst is left this long...
 REFUSED_WAIT_RAGE = 8.0  # ... or this long when it spends rage or combos (they take several hits to build)
 LONG_FIGHT_HP = 3.0      # a target with this many times our max HP is a long fight
@@ -101,15 +99,6 @@ SWING_GAP = 2.02         # a monster's swing gap until we have seen two of its s
 SWING_GAP_MIN = 0.5      # no monster swings faster than this (a misread pair of reports)
 SWING_SEEN = 4.0         # a monster that last swung at us this long ago is no longer counted
 SWING_KEPT = 6           # swings kept per monster (enough for a median gap)
-# Escape as a kite (Phase 1b item 6, the Hunter's part): a monster on top of a ranged character that
-# has struck lately, HP under KITE_BELOW, and Escape up: jump the 12 tiles away so it spends the next
-# seconds walking instead of hitting. The game jumps us away from the TARGET, whatever way we face, and
-# only with a target selected (seen in game 2026-12-09: three jumps, each straight away from the
-# monster, one of them on a slant). Only when the line to the landing is walkable and the target is still
-# within reach from there. Under 60% HP the old rule still jumps without those checks.
-KITE_BELOW = 90          # % HP under which a monster on top is worth a jump
-KITE_ON_TOP = 3.0        # tiles: a monster this close is on top of us
-NEAR_SLACK = 0.5         # tiles past a trap's radius a monster still counts as in it: positions are a moment old
 LOOK_FRESH = 1.0         # seconds the last pick's look stays good for a trap or an emergency control (pick is per press)
 PREDICTED_FOR = 3.0      # seconds a press's count of monsters stays its cast's (a later cast is another press)
 CHANNEL_START = 0.15     # a press now starts the channel about this much later (the press's trip)
@@ -212,35 +201,6 @@ def shared_cooldowns() -> dict[str, float]:
                 groups.setdefault(SkillBook.cd_group(x), {})[x["name"]] = float(x.get("cd") or 0.0)
         _shared_cds = know, {group: max(cds.values()) for group, cds in groups.items() if len(cds) > 1}
     return _shared_cds[1]
-
-
-JUMP_SAMPLE = 0.5        # tiles between the points of a jump's line checked for walkable ground
-
-
-def jump_landing(model: Any, me: dict[str, Any], target: dict[str, Any], length: float = JUMP_BACK,
-                 solid: frozenset[tuple[int, int]] = frozenset()) -> tuple[float, float] | None:
-    """Where a jump backward (the Hunter's Escape) lands: `length` tiles straight away from the
-    selected target - the game jumps us away from it, whatever way we face (seen in game, a slant
-    included). None when the target stands on our very spot (no way to tell where we would go) or
-    a cell on the line isn't walkable (the map's walls, or `solid`: an NPC, a guard, a chest). On a
-    map of one-way walls, none either across a side a walk couldn't cross (whether a jump does is not
-    known)."""
-    dx, dy = float(me["x"]) - float(target["x"]), float(me["y"]) - float(target["y"])
-    d = math.hypot(dx, dy)
-    if d < JUMP_SAMPLE:
-        return None
-    ux, uy = dx / d, dy / d
-    k = JUMP_SAMPLE
-    was = (int(float(me["x"]) + 0.5), int(float(me["y"]) + 0.5))
-    while k <= length + 1e-9:
-        c = (int(float(me["x"]) + ux * k + 0.5), int(float(me["y"]) + uy * k + 0.5))
-        if c in solid or not model.ok(*c):
-            return None
-        if getattr(model, "one_way", False) and any(model.gate_blocks(a, b) for a, b in model.diag_steps(was, c)):
-            return None
-        was = c
-        k += JUMP_SAMPLE
-    return float(me["x"]) + ux * length, float(me["y"]) + uy * length
 
 
 def damage_rate(s: Skill, weight: float, gcd: float, unpenalized: bool = False) -> float:
@@ -440,6 +400,7 @@ class SkillBook:
     combos: combo_rules.Combos | None = None     # see __init__
     play: assassin.Play | None = None            # the Assassin's own order (load)
     ice: mage.MageIce | None = None              # the Mage's ice: its freezes and room for a channel (_take)
+    hunt: hunter.Hunt | None = None              # the Hunter's marks, traps and Escape (_take)
     last_gcd_cast: tuple[str, float] | None = None
     last_gcd_target: int | None = None
     paced_gaps: list[float] | None = None  # None until this book starts issuing attacks
@@ -515,9 +476,7 @@ class SkillBook:
         self.pts = None          # the last reading
         self.pts_at = 0.0        # when the game answered it (clock_for(self.b).time())
         self.pts_delta = 0       # what our casts since then added (rage) or took away
-        self.death_seen = 0.0    # when a target of ours was last seen dead (forget_target): its marks went with it
-        self.hit_by_us: dict[int, float] = {}    # monster id -> when a cast of ours last hit it (last_death)
-        self.last_look: dict[str, Any] | None = None     # the last pick's snapshot (strikers_within)
+        self.last_look: dict[str, Any] | None = None     # the last pick's snapshot (fresh_look)
         self.last_target: dict[str, Any] | None = None   # ... and its target (emergency's control skills)
         self.last_look_at = 0.0                          # ... and when (LOOK_FRESH)
         self.predicted: dict[str, tuple[int, float]] = {}   # area skill -> (monsters counted to hit, press time)
@@ -649,9 +608,9 @@ class SkillBook:
         return modes.get("swap_attack") if json.is_object(modes) else None
 
     def _take_class(self, cls_before: str | None) -> None:
-        """The objects of our class's own play (classplay ice, fire), made for a book of that class and
-        kept on a reread: what they hold still stands."""
-        ice, fire = self.class_play.ice, self.class_play.fire
+        """The objects of our class's own play (classplay ice, fire, hunt), made for a book of that class
+        and kept on a reread: what they hold still stands."""
+        ice, fire, hunt = self.class_play.ice, self.class_play.fire, self.class_play.hunt
         if ice is None:
             self.ice = None
         elif self.ice is None or self.cls != cls_before:
@@ -660,6 +619,10 @@ class SkillBook:
             self.fire = None
         elif self.fire is None or self.cls != cls_before:
             self.fire = fire(self)
+        if hunt is None:
+            self.hunt = None
+        elif self.hunt is None or self.cls != cls_before:
+            self.hunt = hunt(self)
 
     def _take(self, sk: dict[str, Any], keys: list[str], page_key: str, swap: Any) -> None:
         """The book made from a `mem skills` answer: at the start (load), and again after a pause
@@ -958,44 +921,14 @@ class SkillBook:
             return None
         return max(0, self.pts + self.pts_delta)
 
-    def last_death(self) -> float:
-        """When a monster our casts had hit (and so maybe marked) was last seen dead (downed), or our
-        target was gone dead (forget_target). Other deaths in sight - another player's kills on a busy
-        map - take no mark of ours with them. 0 before any."""
-        downed: dict[int, float] = self.__dict__.get("downed") or {}
-        hit: dict[int, float] = self.__dict__.get("hit_by_us") or {}
-        ours = max((t for mid, t in downed.items() if mid in hit), default=0.0)
-        return max(ours, float(self.__dict__.get("death_seen", 0.0)))
-
-    def sure_marks(self, now: float | None = None) -> int:
-        """Marked targets the game showed AFTER the last monster died, 0 otherwise. A mark sits on a
-        monster and dies with it, and a reading stays fresh for POINTS_FRESH: a mark read just before
-        its monster died still counted, and Burst Shot (6,000 mana, 2 minutes) went off at nothing on
-        24 of a Hunter's 64 casts in a week."""
-        now = now or clock_for(self.b).time()
-        n = self.points(now) if self.class_play.resource == "marks" else None
-        if not n or self.pts_at <= self.last_death():
-            return 0
-        return n
-
-    def base_range(self) -> float:
-        """The reach of the class's base attack on our keys (a Hunter's Arcane Shot: 20), else BASE_RANGE."""
-        ranges = [float(x["range"]) for row in getattr(self, "slots", {}).values() for x in row
-                  if x.get("role") == "base_attack" and x.get("range")]
-        return max(ranges, default=BASE_RANGE)
-
     def affordable(self, x: Skill, now: float | None = None) -> bool:
         """A skill that spends rage or combos only when we have that many. With no fresh reading
         (a fight's start: the T key isn't pressed between fights) it waits for one - the answer is
         a moment away, and a guess cost a whole refused burst each time (live: a Warrior's Battle
         Cry at every fight's start, Execute after every Cleave). Without the T key: yes. A shot at
-        the marked targets needs a mark the game showed after the last death (sure_marks)."""
-        shots = self.class_play.mark_shots
-        if x["name"] in shots:
-            now = now if now is not None else clock_for(self.b).time()
-            return self.sure_marks(now) > 0 and not any(
-                name in self.pending and now - self.pending[name] < PENDING_CAST_WINDOW for name in shots
-            )
+        the marked targets goes by the marks instead (hunter.Hunt.mark_shot_ready)."""
+        if self.hunt is not None and x["name"] in self.class_play.mark_shots:
+            return self.hunt.mark_shot_ready(now)
         need = self.cost(x)
         if not need:
             return True
@@ -1009,13 +942,9 @@ class SkillBook:
         return have >= min(need, self.class_play.combo_least.get(x["name"], need))
 
     def extended_mark_shot(self, dist: float, now: float) -> bool:
-        """A Hunter can stay on a drifting target if a marked shot still reaches it."""
-        if not self.class_play.mark_shots or dist <= self.base_range() or not self.sure_marks(now):
-            return False
-        up = self.page()
-        return any(s["name"] in self.class_play.mark_shots and self.affordable(s, now) and self.allowed(s)
-                   and self.ready(s, now) and self.reaches(s, dist)
-                   for pg in self.pages(up) for s in self.slots.get(pg, []))
+        """The fight may stay on a drifting target that a shot at the marked targets still reaches
+        (hunter.Hunt.reaches_marked)."""
+        return self.hunt is not None and self.hunt.reaches_marked(dist, now)
 
     def refuse(self, name: str, now: float) -> None:
         """A whole burst of presses and the game cast nothing: most often a skill that spends rage
@@ -1232,9 +1161,10 @@ class SkillBook:
 
     def forget_target(self, mid: int) -> None:
         """The monster is dead: a press at it the game never cast is no longer on its way, so the
-        skill is free for the next one at once (pending holds a pressed skill back 1.5 s). Its marks
-        went with it (sure_marks)."""
-        self.death_seen = clock_for(self.b).time()
+        skill is free for the next one at once (pending holds a pressed skill back 1.5 s). The
+        Hunter's marks went with it."""
+        if self.hunt is not None:
+            self.hunt.target_gone(clock_for(self.b).time())
         self._close_wound(mid)
         last: dict[str, Any] | None = self.__dict__.get("last_target")
         if last is not None and last.get("id") == mid:
@@ -1246,7 +1176,7 @@ class SkillBook:
             self.pending_target.pop(name, None)
 
     # Notes by monster id (or target id) that a map change clears (tests/test_fight_memory.py).
-    MAP_NOTES = ("downed", "swings", "landed", "dealt", "hit_by_us")
+    MAP_NOTES = ("downed", "swings", "landed", "dealt")
 
     def forget_the_map(self) -> None:
         """We are on another map: target ids mean other monsters here. What was noted against
@@ -1260,6 +1190,8 @@ class SkillBook:
                 held.clear()
         if self.ice is not None:
             self.ice.forget_the_map()
+        if self.hunt is not None:
+            self.hunt.forget_the_map()
         for name in [n for n, t in self.pending_target.items() if t is not None]:
             self.pending.pop(name, None)
             self.pending_target.pop(name, None)
@@ -1305,12 +1237,8 @@ class SkillBook:
         hits = [h for h in direct if h[0] != me_id]
         crit = any(h[1] & 7 == combo_rules.CRIT for h in hits)
         touched = sum(1 for h in hits if h[1] & 7 != 2) if "hits" in c else None   # 2 = dodged
-        hit_by_us: dict[int, float] = self.__dict__.setdefault("hit_by_us", {})   # (last_death: whose marks die)
-        for h in hits:
-            if h[1] & 7 != 2:
-                hit_by_us[h[0]] = t
-        if len(hit_by_us) > 200:
-            self.__dict__["hit_by_us"] = dict(sorted(hit_by_us.items(), key=lambda kv: kv[1])[-100:])
+        if self.hunt is not None:
+            self.hunt.note_hits(hits, t)      # (their deaths take our marks)
         if target is None and hits:
             target = hits[0][0]
         if target is not None:
@@ -1617,11 +1545,6 @@ class SkillBook:
         return bool(re.search(r"reduc(e|ing) \d+% (of )?magic damage", t)) and not re.search(
             r"reduc(e|ing) \d+% (of )?(all |physical )?damage", t)
 
-    @staticmethod
-    def trap(x: Skill) -> bool:
-        """A skill put down at our own feet (the Hunter's Tar Trap and Vine Trap: seen in game)."""
-        return "place a trap" in x.get("text", "").lower()
-
     def emergency_control(self, now: float) -> Press | None:
         """A control skill the PLAYER set to "emergency" (skill_use): emergency() only had shields
         and heals, so a Tar Trap kept for a bad moment was never put down (a Hunter's week, 14
@@ -1645,8 +1568,8 @@ class SkillBook:
                         or (x.get("cast") and (self.on_the_move or not self.channel_safe(x, now)))
                         or self._swing_breaks(x, now)):
                     continue
-                if self.trap(x):
-                    if not self.strikers_within(float(x.get("range") or 0) + NEAR_SLACK):
+                if self.hunt is not None and hunter.is_trap(x):
+                    if not self.hunt.trap_in_reach(x):
                         continue
                 elif target is None or not self._aim_alive(target, look, now) or not self.reaches(
                         x, math.hypot(target["x"] - me["x"], target["y"] - me["y"])):
@@ -1934,21 +1857,9 @@ class SkillBook:
         cands = [x for x in cands if self.ready(x, now) and self.affordable(x, now)]
         return max(cands, key=lambda x: float(x.get("range") or 0)) if cands else None
 
-    @staticmethod
-    def jump_back_skill(x: Skill) -> bool:
-        """A jump backward (the Hunter's Escape): 12 tiles straight away from the selected target, and
-        only with one selected (seen in game: jump_landing)."""
-        return x.get("role") == "mobility" and "jump backward" in x.get("text", "").lower()
-
     def jump_back_for(self, now: float) -> Skill | None:
-        """A ready jump backward the player lets the bot use outside emergencies, else None. It is
-        free of the global cooldown, so none is waited for."""
-        if not self.ok:
-            return None
-        cands = [dict(x, page=pg) for pg, row in self.slots.items() for x in row
-                 if self.jump_back_skill(x) and self.allowed(x)]
-        cands = [x for x in cands if self.ready(x, now) and self.affordable(x, now)]
-        return cands[0] if cands else None
+        """A ready jump backward to press on a walk, else None (hunter.Hunt.jump_ready)."""
+        return self.hunt.jump_ready(now) if self.hunt is not None else None
 
     def press_leap(self, x: Skill, now: float) -> Press | None:
         """Get the leap's page (bring) and record the press: (key, name), or None."""
@@ -2046,8 +1957,8 @@ class SkillBook:
             if rule.kind == "last_resort":
                 if hp_pct(me) >= rule.below:
                     continue
-            elif rule.kind == "struck_near":
-                if hp_pct(me) >= rule.below or not self.strikers_within(float(x.get("range") or 0) + NEAR_SLACK):
+            elif rule.kind == "struck_near":      # (a trap: only the Hunter's profile has this rule)
+                if hp_pct(me) >= rule.below or not (self.hunt is not None and self.hunt.trap_in_reach(x)):
                     continue
             elif rule.kind != "every_fight":
                 if striking is None:
@@ -2079,17 +1990,6 @@ class SkillBook:
         if look is None or now - float(self.__dict__.get("last_look_at", 0.0)) > LOOK_FRESH:
             return None
         return look
-
-    def strikers_within(self, radius: float) -> list[dict[str, Any]]:
-        """The monsters striking at us or our pet (attackers) that stood within radius of us in the
-        last pick's fresh look (fresh_look); none without one."""
-        look = self.fresh_look(clock_for(self.b).time())
-        if not look or radius <= 0:
-            return []
-        me = look["self"]
-        hitting = self.b.attackers()
-        return [e for e in look.get("entities", ()) if e.get("id") in hitting and e.get("hp", 0) > 0
-                and math.hypot(e["x"] - me["x"], e["y"] - me["y"]) <= radius]
 
     def healer(self) -> Skill | None:
         """The class's own quick heal on our keys, or None: a single-target heal with no
@@ -2315,7 +2215,7 @@ class SkillBook:
             return None
         now = clock_for(self.b).time()
         me = snap["self"]
-        # (strikers_within, emergency's control skills: only while this look is fresh, never between fights)
+        # (traps, emergency's control skills: only while this look is fresh, never between fights)
         self.last_look, self.last_target, self.last_look_at = snap, target, now
         self.target_id = target.get("id")
         self.read_casts(me["id"])
@@ -2353,10 +2253,10 @@ class SkillBook:
         mine = self.support(me, now, fight=(tgt_big, near_target))
         if mine:
             return mine
-        # 1. in trouble: a shield support() didn't already use; 2. the Mage's room for a channel, or a
-        # ranged class with a monster on top of it: jump away
+        # 1. in trouble: a shield support() didn't already use; 2. the Mage's room for a channel, or the
+        # Hunter's jump away from a monster near him
         choice = (self._trouble_choice(v) or (self.ice.room(v) if self.ice is not None else None)
-                  or self._kite_choice(v))
+                  or (self.hunt.escape_choice(v) if self.hunt is not None else None))
         # a free channel on its way (the Elf's fire chain) goes before the player's ready attacks
         if not choice and self.combos and self.fire is not None and self.fire.under_way():
             elements = self.points(now) if self.class_play.resource == "elements" else None
@@ -2371,7 +2271,7 @@ class SkillBook:
         if not choice and self.combos:
             elements = self.points(now) if self.class_play.resource == "elements" else None
             choice = self.combos.pick(skills, target, now, v.in_range, elements)
-        marks = self.sure_marks(now) if self.class_play.mark_shots else None
+        marks = self.hunt.sure_marks(now) if self.hunt is not None else None
         if not choice:
             choice = self._attack_choice(v, marks)
         if self.combos:
@@ -2405,23 +2305,21 @@ class SkillBook:
             return True
         v.skills = [s for s in v.skills if not self.held_back(s, v.big)]
         self._keep_for_packs(v)
-        marks = self.sure_marks(now) if self.class_play.mark_shots else None
+        marks = self.hunt.sure_marks(now) if self.hunt is not None else None
         best = self._long_fight_choice(v) or self._damage_choice(v, getattr(self.b, "pack_min", 3), marks or 0)
         return best is not None and bool(best.get("cast")) and not self.unpenalized(best)
 
     def _away_from_zones(self, me: dict[str, Any], target: dict[str, Any], skills: list[Skill],
                          wanted: list[Skill]) -> tuple[list[Skill], list[Skill]]:
         """Without the jumps that would take us into a danger zone: a charge or leap at a target next
-        to one, the Escape straight back into one."""
+        to one, the Hunter's jump straight back into one."""
         from . import hazards
         from .botparts.parts import as_bot
         if hazards.lands_by_zone(as_bot(self.b), target):
             skills = [s for s in skills if s.get("role") != "engage"]
             wanted = [s for s in wanted if s.get("role") != "engage"]
-        if any(map(self.jump_back_skill, (*skills, *wanted))) and hazards.jumps_into_zone(as_bot(self.b), me,
-                                                                                       target, JUMP_BACK):
-            skills = [s for s in skills if not self.jump_back_skill(s)]
-            wanted = [s for s in wanted if not self.jump_back_skill(s)]
+        if self.hunt is not None:
+            skills, wanted = self.hunt.away_from_zones(me, target, skills, wanted)
         return skills, wanted
 
     def held_back(self, s: Skill, big: bool) -> bool:
@@ -2459,39 +2357,12 @@ class SkillBook:
         return skills, wanted
 
     def _trouble_choice(self, v: _PickView) -> Skill | None:
-        choice = None
-        if v.hp_share < self.b.p.get("defend_below", 40):
-            # (a magic-only shield: in emergency(), after the others and the big heals)
-            choice = v.first("defensive", lambda s: not self.magic_only(s) and (
-                self.shield(s) == "free" or (self.shield(s) == "attack" and v.hp_share < 30)))
-        if not choice and v.near_me and v.hp_share < 60 and self.class_play.style == "ranged":
-            choice = v.first("mobility", lambda s: "jump backward" in s.get("text", "").lower())
-        return choice
-
-    def _kite_choice(self, v: _PickView) -> Skill | None:
-        """A jump backward away from a monster on top of us that has struck lately (KITE_BELOW):
-        it walks back to us while we keep shooting. None unless the jump is sure to go away from
-        it, along walkable ground, and land within reach of the target."""
-        if v.hp_share >= KITE_BELOW:
+        """A shield for a bad moment, the emergency one support() didn't already use."""
+        if v.hp_share >= self.b.p.get("defend_below", 40):
             return None
-        jumps = [s for s in v.skills if self.jump_back_skill(s)]
-        if not jumps or self.b.reach() < 8:
-            return None
-        att = set(self.swinging(v.now))
-        on_top = [e for e in v.foes if e["id"] in att
-                  and math.hypot(e["x"] - v.me["x"], e["y"] - v.me["y"]) <= KITE_ON_TOP]
-        if not on_top:
-            return None
-        from .. import atlas
-        land = jump_landing(atlas.model(self.b.map_id()), v.me, v.target)
-        if land is None:
-            return None           # the target on our very spot, or a wall on the way
-        ux, uy = (land[0] - v.me["x"]) / JUMP_BACK, (land[1] - v.me["y"]) / JUMP_BACK
-        if any((e["x"] - v.me["x"]) * ux + (e["y"] - v.me["y"]) * uy > 0.5 for e in on_top):
-            return None           # one stands where the jump would go: it would land beside it
-        if math.hypot(v.target["x"] - land[0], v.target["y"] - land[1]) > self.b.reach():
-            return None
-        return jumps[0]
+        # (a magic-only shield: in emergency(), after the others and the big heals)
+        return v.first("defensive", lambda s: not self.magic_only(s) and (
+            self.shield(s) == "free" or (self.shield(s) == "attack" and v.hp_share < 30)))
 
     def _wanted_choice(self, v: _PickView, wanted: list[Skill],
                        target_check: Callable[[Skill], bool] | None = None) -> tuple[bool, Press | None]:
@@ -2526,9 +2397,8 @@ class SkillBook:
         # 4. A target past our base attack's reach that a shot at the marked targets still reaches:
         # the shot instead of a walk. (Nearer, _damage_choice weighs it by its marks.)
         need = getattr(self.b, "pack_min", 3)
-        shots = self.class_play.mark_shots
-        if not choice and marks and v.dist > self.base_range():
-            choice = v.first("aoe", lambda s: s["name"] in shots)
+        if not choice and marks and self.hunt is not None:
+            choice = self.hunt.far_shot(v)
         if not choice:
             choice = self._damage_choice(v, need, marks or 0)
         if self.ice is not None and self.combos:
@@ -2554,7 +2424,7 @@ class SkillBook:
         Fire Surge, which does twice the damage for the time. An area skill whose text gives no
         damage (Blizzard, Icicle) still goes on a pack of `need` monsters, as before.
         A shot at the marked targets (the class's mark_shots) counts once for every sure mark
-        (sure_marks); an area skill its class keeps for packs (pack_only) goes only when it would
+        (marks: hunter.Hunt.sure_marks); an area skill its class keeps for packs (pack_only) goes only when it would
         hit PACK_HITS monsters, or on a long fight. v.counted keeps how many each area skill was
         counted to hit, for the field log."""
         skills = v.skills

@@ -14,7 +14,7 @@ import pytest
 
 from unclefarmer.clock import CLOCK
 from unclefarmer import paths, settings
-from unclefarmer.engine import combat, elf_combos
+from unclefarmer.engine import combat, elf_combos, hunter
 from conftest import as_parts, elf_fire, stand_in, Clock
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -730,6 +730,7 @@ def test_pick_uses_a_panic_shield_while_the_global_cooldown_runs(clock: Clock) -
 def test_pick_jumps_back_when_a_monster_is_on_top() -> None:
     dis = skill("Disengage", role="mobility", text="jump backward out of trouble", page=0)
     s = pinned(sb(slots={0: [dis]}, cls="Hunter"), page=0)
+    s.hunt = hunter.Hunt(s)
     s.support = lambda me, now, fight=None: None
     snap, tgt = _snap(me_hp=50000)
     assert s.pick(snap, tgt) == ("j", "Disengage")
@@ -747,6 +748,7 @@ def test_pick_shoots_marked_targets_with_marked_shot(clock: Clock) -> None:
     marked = skill("Marked Shot", role="aoe", attack=50, page=0)
     s = pinned(sb(slots={0: [marked]}, cls="Hunter", pts=3, pts_at=clock.now, pts_delta=0),
                page=0)
+    s.hunt = hunter.Hunt(s)
     s.support = lambda me, now, fight=None: None
     snap, tgt = _snap()
     assert s.pick(snap, tgt) == ("j", "Marked Shot")

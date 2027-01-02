@@ -7,7 +7,7 @@ from __future__ import annotations
 import inspect
 import re
 
-from unclefarmer.engine import combat, mage
+from unclefarmer.engine import combat, hunter, mage
 from unclefarmer.engine.botparts import parts
 from unclefarmer.engine.botparts.fighting import FightingMixin
 
@@ -27,6 +27,15 @@ def test_every_id_keyed_note_of_the_skill_book_is_forgotten() -> None:
     keyed = set(re.findall(r"self\.(\w+): (?:dict\[int|dict\[tuple\[str, int)", source))
     assert {"downed", "swings", "landed"} <= keyed
     assert keyed <= set(combat.SkillBook.MAP_NOTES), sorted(keyed - set(combat.SkillBook.MAP_NOTES))
+
+
+def test_every_id_keyed_note_of_the_hunter_s_hunt_is_forgotten() -> None:
+    source = inspect.getsource(hunter.Hunt.__init__)
+    keyed = set(re.findall(r"self\.(\w+): (?:dict\[int|dict\[tuple\[str, int)", source))
+    assert keyed == {"hit_by_us"}
+    forgotten = inspect.getsource(hunter.Hunt.forget_the_map)
+    assert all("self.%s.clear()" % name in forgotten for name in keyed)
+    assert "self.hunt.forget_the_map()" in inspect.getsource(combat.SkillBook.forget_the_map)
 
 
 def test_every_id_keyed_note_of_the_mage_s_ice_is_forgotten() -> None:

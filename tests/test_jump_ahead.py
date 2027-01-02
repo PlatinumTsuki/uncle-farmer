@@ -16,7 +16,7 @@ from test_walking import Map
 from unclefarmer import atlas
 from unclefarmer.atlaslib import MapModel
 from unclefarmer.clock import Clock as RealClock
-from unclefarmer.engine import combat
+from unclefarmer.engine import combat, hunter
 from unclefarmer.engine.botparts import walking
 from unclefarmer.engine.botparts.walking import WalkingMixin
 
@@ -123,9 +123,9 @@ def grid(monkeypatch: pytest.MonkeyPatch) -> Map:
 
 def test_which_skill_is_a_jump_backward() -> None:
     info = {x["name"]: x for cls in combat.knowledge().values() for x in cls}
-    assert combat.SkillBook.jump_back_skill(info["Escape"])
-    assert not combat.SkillBook.jump_back_skill(info["Leap Slash"])
-    assert not combat.SkillBook.jump_back_skill(info["Wind Step"])
+    assert hunter.jump_back_skill(info["Escape"])
+    assert not hunter.jump_back_skill(info["Leap Slash"])
+    assert not hunter.jump_back_skill(info["Wind Step"])
 
 
 def test_a_monster_selected_behind_us_carries_the_jump_along_the_way(grid: Map) -> None:
@@ -227,9 +227,9 @@ def test_a_jump_the_game_ignored_pauses_the_next_tries(grid: Map) -> None:
     assert b._jump_ahead([(40, 10)])                            # pressed: the walk plans again from here
     assert b.keys == [("e", 60)]
     waited = b.ticks.now - 1000.0
-    assert waited <= b.JUMP_SEEN + 0.11                         # no longer a whole second of waiting
+    assert waited <= hunter.JUMP_SEEN + 0.11                         # no longer a whole second of waiting
     assert not b._jump_ahead([(40, 10)]) and len(b.keys) == 1   # within JUMP_REFUSED: not again
-    b.ticks.now += b.JUMP_REFUSED
+    b.ticks.now += hunter.JUMP_REFUSED
     assert b._jump_ahead([(40, 10)]) and len(b.keys) == 2
 
 
@@ -261,6 +261,18 @@ def test_no_press_with_an_npc_or_a_player_selected(grid: Map, who: str) -> None:
             b.selected = 77
         return s
     b.snap = snap                                                  # type: ignore[method-assign]
+    assert not b._jump_ahead([(40, 10)]) and b.keys == []
+
+
+@pytest.mark.parametrize("why", ["beast", "dialog"])
+def test_no_jump_on_a_beast_or_with_a_menu_open(grid: Map, monkeypatch: pytest.MonkeyPatch, why: str) -> None:
+    b = JumpBot()
+    if why == "beast":
+        def ridden(b: Any) -> list[dict[str, Any]]:
+            return [{"active": True}]
+        monkeypatch.setattr(walking.beasts, "owned", stand_in(walking.beasts.owned, ridden))
+    else:
+        b.dialog = lambda: {"open": True}                          # type: ignore[method-assign]
     assert not b._jump_ahead([(40, 10)]) and b.keys == []
 
 

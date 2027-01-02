@@ -39,6 +39,10 @@ A profile holds what the skill texts alone can't say:
   fire           the Elf's free channel (elf_combos.ElfFire: which of combo_channels a freed one
                  is, how it is pressed and kept, Ignition before it), made for a book of that
                  class, combos on or off.
+  hunt           the Hunter's marks, traps and Escape (hunter.Hunt: when a mark is sure, the shots
+                 it allows and what they reach, a trap at our feet, the jump backward that kites,
+                 gets out of a bad moment or goes ahead on a walk), made for a book of that class,
+                 combos on or off.
   spare_inside   every_fight skills that in a dungeon wait for a hard fight, as the general rule has
                  them: their long cooldown is kept for the bosses (Winter Horn).
   free_heals     skills whose form lets the heals cost no magic for as long as their text says (the
@@ -50,7 +54,7 @@ A profile holds what the skill texts alone can't say:
                  ready and pressed past their range once freed - combos on or off, as before.
   mark_shots     skills that hit every marked target and take the marks away (the Hunter's Marked
                  Shot and Burst Shot): worth a press only for marks the game showed after the last
-                 monster died, and weighed by how many there are.
+                 monster died, and weighed by how many there are (hunt).
   combo_least    skills whose text gives a range of combos ("cost 0-20 combos"): the fewest the game
                  takes them with (tried in game), instead of skills.json's most (the Assassin's Blade
                  Fury Dance went with 14 of its 20).
@@ -85,6 +89,7 @@ from typing import Any
 from . import witcher
 from .assassin import Play as AssassinPlay
 from .elf_combos import BLAZING_STORM, CHANNEL_SKILLS, ELF_RULES, IGNITION, PYROBLAST, ElfChain, ElfFire
+from .hunter import Hunt
 from .mage import MAGE_RULES, MageIce
 
 Rule = dict[str, Any]
@@ -151,6 +156,7 @@ class ClassPlay:
     flight: tuple[tuple[str, str], ...] = ()
     ice: type[MageIce] | None = None
     fire: type[ElfFire] | None = None
+    hunt: type[Hunt] | None = None
     unheard: tuple[str, ...] = ()
     spare_inside: tuple[str, ...] = ()
     free_heals: tuple[str, ...] = ()
@@ -333,6 +339,7 @@ HUNTER = ClassPlay(         # study: reponses 2026-12-09-etude-hunter (7 nights 
         {"talent": "Steady Hands", "before": ("Aimed Shot", ("Rapid Arrows", "Burst Shot", "Marked Shot"))},
     ),
     mark_shots=("Marked Shot", "Burst Shot"),
+    hunt=Hunt,
     flight=(("Escape", JUMP),),
 )
 

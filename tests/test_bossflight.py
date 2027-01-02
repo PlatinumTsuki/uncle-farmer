@@ -23,7 +23,7 @@ from test_classplay import SoundGame, StruckBot
 
 from unclefarmer.atlaslib import MapModel
 from unclefarmer.clock import CLOCK
-from unclefarmer.engine import bosses, bossflight, classplay, combat
+from unclefarmer.engine import bosses, bossflight, classplay, combat, hunter
 from unclefarmer.engine.botparts.walking import WalkingMixin
 
 ELF = ["Fireball", "Magic Shield", "Invisibility"]
@@ -168,8 +168,8 @@ class FleeGame(SoundGame):
             self.press(name)
             b = next(x for x in self.bot.bosses if x["id"] == self.bot.target)
             d = math.hypot(self.bot.x - b["x"], self.bot.y - b["y"])
-            self.bot.x += (self.bot.x - b["x"]) / d * combat.JUMP_BACK
-            self.bot.y += (self.bot.y - b["y"]) / d * combat.JUMP_BACK
+            self.bot.x += (self.bot.x - b["x"]) / d * hunter.JUMP_BACK
+            self.bot.y += (self.bot.y - b["y"]) / d * hunter.JUMP_BACK
         elif name != "Invisibility":
             self.press(name)
 

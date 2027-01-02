@@ -9,12 +9,12 @@ import math
 from typing import Any
 
 import pytest
-from conftest import ME, Clock, as_kind, fight, stand_in
+from conftest import ME, Clock, as_kind, fight, hunt_of, stand_in
 from test_walking import Map
 
 from unclefarmer import atlas
 from unclefarmer.atlaslib import MapModel
-from unclefarmer.engine import combat
+from unclefarmer.engine import combat, hunter
 
 
 def swing(t: float, caster: int) -> dict[str, Any]:
@@ -49,7 +49,7 @@ def kite(monkeypatch: pytest.MonkeyPatch, clock: Clock, *, compass: int | None =
     if swung:
         sb._note_swing(swing(now - 0.5, -5), ME)
     up = sb.page()
-    got = sb._kite_choice(combat._PickView(sb, snap, target, sb._usable(up, False, now)[0], up, now))
+    got = hunt_of(sb).kite(combat._PickView(sb, snap, target, sb._usable(up, False, now)[0], up, now))
     return got["name"] if got else None
 
 
@@ -97,10 +97,10 @@ def test_a_slanted_jump_checks_its_own_line(grid: Map, clock: Clock, monkeypatch
 def test_jump_landing_goes_straight_away_from_the_target(grid: Map) -> None:
     m = atlas.model(1)
     me = {"x": 50.0, "y": 50.0}
-    land = combat.jump_landing(m, me, {"x": 50.0, "y": 48.6})      # seen in game: the target north, we went 12 south
+    land = hunter.jump_landing(m, me, {"x": 50.0, "y": 48.6})      # seen in game: the target north, we went 12 south
     assert land is not None and land == pytest.approx((50.0, 62.0))
-    land = combat.jump_landing(m, me, {"x": 53.0, "y": 54.0})
+    land = hunter.jump_landing(m, me, {"x": 53.0, "y": 54.0})
     assert land is not None and math.hypot(land[0] - 50.0, land[1] - 50.0) == pytest.approx(12.0)
     assert land[0] < 50.0 and land[1] < 50.0                      # up and to the left, away from it
-    assert combat.jump_landing(m, me, {"x": 50.2, "y": 50.1}) is None             # on our spot
-    assert combat.jump_landing(m, me, {"x": 54.0, "y": 50.0}, solid=frozenset({(45, 50)})) is None   # an NPC there
+    assert hunter.jump_landing(m, me, {"x": 50.2, "y": 50.1}) is None             # on our spot
+    assert hunter.jump_landing(m, me, {"x": 54.0, "y": 50.0}, solid=frozenset({(45, 50)})) is None   # an NPC there

@@ -11,10 +11,10 @@ import random
 from collections.abc import Callable
 from typing import Any
 
-from ... import atlas, jsonio, travel
+from ... import atlas, travel
 from ...atlaslib import MapModel, cell_on
 from ...i18n import _, label_name
-from .. import beasts, combat, fieldnotes, followopts, hazards, keepoff, poisonmap
+from .. import beasts, combat, fieldnotes, followopts, hazards, hunter, keepoff, poisonmap
 from ...nearby import OWNER
 from .base import (DIRECTIONS, GOAL_SEARCH, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, WrongCharacter,
                    in_secret_room, note_failure, snap_map)
@@ -491,99 +491,15 @@ class WalkingMixin(Parts):
             self.key(press[0])
             sb.hear_press(press[1])     # (a silent one: Shadow Steps - its sound is read now, not at the next fight)
 
-    JUMP_GAIN = 10.0      # the landing must be this far along the planned way, ...
-    JUMP_OFF_WAY = 1.5    # ... and within this of it
-    JUMP_SEEN = 0.5       # seconds a jump has to move us half its length; else the game didn't take it...
-    JUMP_REFUSED = 5.0    # ... and no other jump is tried on a walk for this long
-
     def _jump_ahead(self, hops: list[tuple[int, int]], solid: frozenset[tuple[int, int]] = frozenset()) -> bool:
-        """On a long walk on foot, outside fights: jump backward (the Hunter's Escape: 12 tiles, free
-        of the global cooldown, every 20 s) instead of walking those tiles (Phase 1b item 6; about
-        0.9 s for 12 tiles against 2.9 s on foot). The game takes the jump only with a target
-        selected, and jumps us straight away from it whatever way we face (seen in game
-        2026-12-09): so only with a living monster selected that stands so that the landing,
-        12 tiles away from it, lies on the planned way at least JUMP_GAIN steps on, the line there
-        walkable. Turning to face away did nothing: 5,654 presses of a week's walks gave 424
-        jumps. Not while the skills are held (skills_blocked), nor on a walk off from a boss, where
-        the Escape jumps only back from the boss (engine/bossflight). True when we jumped."""
-        sb = getattr(self, "skillbook", None)
-        if (sb is None or not sb.ok or self.in_fight or self.walk_only or not hops
-                or getattr(self, "skills_blocked", False) or self.__dict__.get("boss_flight") is not None):
-            return False
-        now = self.clock.time()
-        if now < self.__dict__.get("jump_refused_until", 0.0):
-            return False
-        jump = sb.jump_back_for(now)
-        if jump is None:
-            return False
-        at = self.me()           # (the cheap look first: most hops are too short for a jump)
-        if self.hops_length((int(at["x"]), int(at["y"])), hops) < combat.JUMP_BACK + 3:
-            return False
-        snap = self.snap()
-        me = snap["self"]
-        here = (float(me["x"]), float(me["y"]))
-        target = self._selected(snap)
-        if target is None:
-            return False          # nothing selected: the game wouldn't jump
-        npcs, _clearance = self._walk_obstacle_cells(hops[0], snap, include_players=False)
-        landing = combat.jump_landing(atlas.model(self.map_id()), me, target, solid=solid | npcs)
-        if landing is None or self._along_way(here, hops, landing) is None:
-            return False          # a wall on the line, or the jump would go off the way
-        if any(r.get("active") for r in beasts.owned(as_bot(self))) or self.dialog().get("open"):
-            return False
-        landing_cell = (int(landing[0] + 0.5), int(landing[1] + 0.5))
-        if landing_cell in self._player_cells(self._walk_snapshot()):
-            return False
-        press = sb.press_support(jump, now)
-        if press is None:
-            return False
-        self.log(_("{skill} to jump ahead", skill=press[1]))
-        self.key(press[0])
-        end = self.clock.time() + self.JUMP_SEEN
-        while self.clock.time() < end:
-            self.sleep(0.1)
-            at = self.me()
-            if math.hypot(float(at["x"]) - here[0], float(at["y"]) - here[1]) >= combat.JUMP_BACK / 2:
-                return True
-        self.__dict__["jump_refused_until"] = self.clock.time() + self.JUMP_REFUSED
-        return True               # pressed: whatever happened, the walk plans again from here
+        """On a long walk on foot, go ahead with the class's jump backward when it has one
+        (hunter.jump_ahead, the Hunter's Escape). True when we jumped."""
+        def npc_cells(cell: tuple[int, int], snap: dict[str, Any]) -> set[tuple[int, int]]:
+            return self._walk_obstacle_cells(cell, snap, include_players=False)[0]
 
-    def _selected(self, snap: dict[str, Any]) -> dict[str, Any] | None:
-        """The living monster the game has selected (agent `mem ui` target), in this snapshot; None
-        with nothing selected, a dead or unseen one, a player or an NPC."""
-        try:
-            ui: object = self.a.json("mem ui")
-        except (OSError, ValueError):     # (a lost agent goes on up: the walk stops for it)
-            return None
-        tid: object = ui.get("target") if jsonio.is_object(ui) else None
-        if not isinstance(tid, int) or tid >= 0:
-            return None
-        entities: list[dict[str, Any]] = snap.get("entities") or []
-        e = next((x for x in entities if x.get("id") == tid), None)
-        if e is None or e.get("kind") != "monster" or (e.get("hp") or 0) <= 0:
-            return None
-        return e
-
-    def _along_way(self, here: tuple[float, float], hops: list[tuple[int, int]],
-                   point: tuple[float, float]) -> float | None:
-        """How far along the planned way (from here through the hops) the point lies, when it is
-        within JUMP_OFF_WAY of it and at least JUMP_GAIN on; else None."""
-        walked, at = 0.0, here
-        best: float | None = None
-        for hop in hops:
-            seg = math.hypot(hop[0] - at[0], hop[1] - at[1])
-            k = 0.0
-            while k <= seg:
-                t = k / seg if seg else 0.0
-                x, y = at[0] + (hop[0] - at[0]) * t, at[1] + (hop[1] - at[1]) * t
-                if math.hypot(point[0] - x, point[1] - y) <= self.JUMP_OFF_WAY and walked + k >= self.JUMP_GAIN:
-                    best = walked + k if best is None else max(best, walked + k)
-                k += 0.5
-            walked += seg
-            at = (float(hop[0]), float(hop[1]))
-            if walked > combat.JUMP_BACK * 2:
-                break
-        return best
+        def player_cells() -> set[tuple[int, int]]:
+            return self._player_cells(self._walk_snapshot())
+        return hunter.jump_ahead(as_bot(self), hops, solid, npc_cells, player_cells)
 
     def _walk_over(self, mid: int, opened: frozenset[str]) -> str | None:
         """Is a walk under way over before its next plan? "map": we moved on. "near": a danger zone
