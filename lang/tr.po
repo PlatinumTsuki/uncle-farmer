@@ -2830,6 +2830,12 @@ msgstr "Farm noktası"
 msgid "Farming time: {used}, {kills} kills, {deaths} deaths"
 msgstr "Farm süresi: {used}, {kills} öldürme, {deaths} ölüm"
 
+msgid "Favorite {n} is empty. Set it in the menu of the Plans list."
+msgstr "{n} numaralı favori boş. Plan listesinin menüsünden ayarlayın."
+
+msgid "Favorite {n}, {name}, isn't there any more."
+msgstr "{n} numaralı favori, {name}, artık yok."
+
 msgid "Fewer than:"
 msgstr "Şundan daha az:"
 
@@ -3555,6 +3561,9 @@ msgstr ""
 msgid "It exists again."
 msgstr "Yeniden var."
 
+msgid "It isn't waiting any more."
+msgstr "Artık beklemiyor."
+
 msgid "It never runs again: its day has passed. Change its day in {where}."
 msgstr "Bir daha asla çalışmayacak: günü geçti. Gününü {where} içinde değiştir."
 
@@ -4024,6 +4033,17 @@ msgstr "Eksik malzemeler"
 
 msgid "Mist World"
 msgstr "Mist World"
+
+msgid ""
+"Mist World is running without the agent. Choose File, Settings, Install, then close the game and open it again."
+msgstr ""
+"Mist World ajan olmadan çalışıyor. Dosya, Ayarlar, Yükle'yi seçin, sonra oyunu kapatıp yeniden açın."
+
+msgid "Mist World is running without the agent. Close it and open it again."
+msgstr "Mist World ajan olmadan çalışıyor. Kapatıp yeniden açın."
+
+msgid "Mist World is still starting. Try again in a moment."
+msgstr "Mist World hâlâ başlıyor. Birazdan yeniden deneyin."
 
 msgid "Mist World isn't in this folder. Choose the folder that has mw.exe."
 msgstr "Mist World bu klasörde değil. İçinde mw.exe olan klasörü seç."
@@ -5328,6 +5348,9 @@ msgstr "Göster: (&H)"
 msgid "S&kills:"
 msgstr "Beceriler: (&K)"
 
+msgid "S&kip this time"
+msgstr "Bu seferlik atla (&K)"
+
 msgid "S&ounds:"
 msgstr "S&esler:"
 
@@ -5564,6 +5587,15 @@ msgstr "Şunu gönder: wait ve 1 ile 999 arası dakika, örneğin: wait 45"
 msgid "Set &when to drink myself"
 msgstr "Ne zaman içileceğini kendim ayarlayayım (&W)"
 
+msgid "Set as favorite &1"
+msgstr "Favori &1 yap"
+
+msgid "Set as favorite &2"
+msgstr "Favori &2 yap"
+
+msgid "Set as favorite &3"
+msgstr "Favori &3 yap"
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr "Önce arnebia aktarımını kur: Araçlar, Arnebia aktarımı."
 
@@ -5597,6 +5629,9 @@ msgid ""
 "Settings were imported into {character}. Scan this character before farming if its skills, hotkeys, bag, pets or beasts changed."
 msgstr ""
 "Ayarlar {character} karakterine aktarıldı. Becerileri, kısayol tuşları, çantası, evcil hayvanları ya da canavarları değiştiyse farmdan önce bu karakteri tara."
+
+msgid "Several games at the login screen: &use Uncle Farmer's own"
+msgstr "Giriş ekranında birden çok oyun: Uncle Farmer'ınkini kullan (&U)"
 
 msgid "Several plans fit {name}: {names}. Send the whole name."
 msgstr "{name} adına uyan birkaç plan var: {names}. Tam adı gönder."
@@ -5857,6 +5892,15 @@ msgstr "Hareketsiz dur"
 
 msgid "Start a new file after (MB, 0 = never):"
 msgstr "Şu boyuttan sonra yeni dosya başlat (MB, 0 = asla):"
+
+msgid "Start favorite &1"
+msgstr "Favori &1 başlat"
+
+msgid "Start favorite &2"
+msgstr "Favori &2 başlat"
+
+msgid "Start favorite &3"
+msgstr "Favori &3 başlat"
 
 msgid "Start or stop the bot (in a game window: that game's bot)"
 msgstr "Botu başlat veya durdur (bir oyun penceresinde: o oyunun botu)"
@@ -9949,6 +9993,9 @@ msgstr "{n}. satır: oyun ne giydiğinizi söylemedi"
 msgid "line {n}: the game gave no description of {item}"
 msgstr "{n}. satır: oyun {item} için açıklama vermedi"
 
+msgid "line {n}: the game isn't restarted: {why}"
+msgstr "{n}. satır: oyun yeniden başlatılmadı: {why}"
+
 msgid "line {n}: the game's answer has no {name}"
 msgstr "{n}. satır: oyunun yanıtında {name} yok"
 
@@ -10662,8 +10709,14 @@ msgid ""
 msgstr ""
 "bugün {n} denemeden sonra bitmedi: sonraki oyun gününe bırakıldı (Araçlar, Günlük işler şimdi dener)"
 
+msgid "not from on_stop"
+msgstr "on_stop içinden yapılamaz"
+
 msgid "not going into {zone}: nothing protects us there"
 msgstr "{zone} bölgesine girilmiyor: orada bizi koruyan hiçbir şey yok"
+
+msgid "not in a character chain or an arnebia transfer"
+msgstr "karakter zincirinde veya arnebia transferinde yapılamaz"
 
 msgid "not in sight"
 msgstr "görüş alanında değil"
@@ -10876,11 +10929,18 @@ msgstr "bir kez, {date} saat {time}"
 msgid "one cave only: a character goes into one cave a day"
 msgstr "yalnızca bir mağara: bir karakter günde bir mağaraya girer"
 
+msgid "only a plan or a script can"
+msgstr "bunu yalnızca bir plan veya betik yapabilir"
+
 msgid "only in Uncle Farmer"
 msgstr "yalnızca Uncle Farmer'da"
 
 msgid "only the Walk to window walks into zones"
 msgstr "bölgelerin içine yalnızca Yürüyerek git penceresi yürür"
+
+msgid "only the run's own script can, not a Before or After farming step"
+msgstr ""
+"bunu yalnızca çalışmanın kendi betiği yapabilir, farm öncesi veya sonrası bir adım yapamaz"
 
 msgid "only while farming; never while following a player or in a dungeon"
 msgstr "yalnızca farm yaparken; bir oyuncuyu takip ederken ya da zindanda asla"
@@ -10909,6 +10969,9 @@ msgstr "bu sürümün ajanı olmadan başlamış açık oyunlar: {n}"
 
 msgid "opened a chest ({n} this run)"
 msgstr "bir sandık açıldı (bu çalışmada {n})"
+
+msgid "opening a game again is unticked in File, Settings"
+msgstr "oyunu yeniden açma Dosya, Ayarlar bölümünde işaretli değil"
 
 msgid "opening a game for {name}"
 msgstr "{name} için oyun açılıyor"
@@ -11164,6 +11227,9 @@ msgstr ""
 
 msgid "respawning: {how}"
 msgstr "yeniden doğuluyor: {how}"
+
+msgid "restarting the game, as the script asked"
+msgstr "betiğin istediği gibi oyun yeniden başlatılıyor"
 
 msgid "resting"
 msgstr "dinleniyor"
@@ -11469,6 +11535,9 @@ msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
 msgstr ""
 "takımı başka biri dağıttı ya da devraldı: bu çalışmada artık yönetilmiyor"
+
+msgid "something is attacking"
+msgstr "bir şey saldırıyor"
 
 msgid "something went wrong with: {chores}"
 msgstr "şu görevlerde bir sorun çıktı: {chores}"
@@ -12242,6 +12311,10 @@ msgstr "demirci onay istemedi"
 msgid "the blacksmith's menu didn't open"
 msgstr "demircinin menüsü açılmadı"
 
+msgid ""
+"the bot can't log in to this character by itself: log in to it once by hand"
+msgstr "bot bu karaktere kendi başına giriş yapamıyor: bir kez elle giriş yapın"
+
 msgid "the build at the {post} couldn't be confirmed"
 msgstr "{post} noktasındaki inşaat doğrulanamadı"
 
@@ -12776,6 +12849,9 @@ msgstr "{level}. seviye listesi gelmedi"
 
 msgid "the limit of {most} deaths will stop the run before that"
 msgstr "{most} ölüm sınırı çalışmayı bundan önce durduracak"
+
+msgid "the limit of {n} for today is reached"
+msgstr "bugünkü {n} sınırına ulaşıldı"
 
 msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
@@ -13445,6 +13521,9 @@ msgstr ""
 msgid "this half hour's share is already made - the next one in {n} min"
 msgstr "bu yarım saatin paylaşımı yapıldı - sonraki {n} dk sonra"
 
+msgid "this is a dungeon or a wedding hall"
+msgstr "burası bir zindan veya düğün salonu"
+
 msgid "this isn't a character-settings file"
 msgstr "bu bir karakter ayarları dosyası değil"
 
@@ -13533,6 +13612,9 @@ msgstr "bugün"
 
 msgid "today's practice in the secret room is done"
 msgstr "bugünkü gizli oda alıştırması tamamlandı"
+
+msgid "today's restarts couldn't be counted: {err}"
+msgstr "bugünkü yeniden başlatmalar sayılamadı: {err}"
 
 msgid "today's {n} are bought"
 msgstr "bugünün {n} eşyası alındı"
@@ -13865,6 +13947,10 @@ msgid ""
 msgstr ""
 "şöyle yaz: market scan [sellers] | market search [item=\"<ad>\"] [cheapest] [max=<fiyat>] [category=<ad>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<ad>\" count=<n> max=<fiyat> [partial] [cap=<altın>]]"
 
+msgid "write it as: restart_game  or  restart_game max=N, N from 1 to {most}"
+msgstr ""
+"şöyle yazın: restart_game  veya  restart_game max=N, N 1 ile {most} arasında"
+
 msgid ""
 "write it as: sell_collection  or  sell_collection fish (fish, ore or herb)"
 msgstr ""
@@ -13923,6 +14009,9 @@ msgstr "çeteye bugün katıldın: oyun yarına kadar inşaata izin vermiyor"
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr "çeteye bugün katıldın: oyun yarına kadar bağışa izin vermiyor"
 
+msgid "you skipped it this time"
+msgstr "bu seferlik siz atladınız"
+
 msgid "your arnebia couldn't be read, so the reserve can't be kept"
 msgstr "arnebian okunamadı, bu yüzden rezerv korunamıyor"
 
@@ -13946,6 +14035,9 @@ msgstr "{action}: '{value}'"
 
 msgid "{action}: '{value}' isn't a key the bot can press."
 msgstr "{action}: '{value}' botun basabileceği bir tuş değil."
+
+msgid "{action}: {name}"
+msgstr "{action}: {name}"
 
 msgid "{action}: {why}"
 msgstr "{action}: {why}"
@@ -14713,6 +14805,10 @@ msgstr ""
 msgid "{name}'s game won't be opened again."
 msgstr "{name} oyunu yeniden açılmayacak."
 
+msgid "{name}'s game wouldn't close, so {what} isn't started again."
+msgstr ""
+"{name} karakterinin oyunu kapanmadı, bu yüzden {what} yeniden başlatılmıyor."
+
 msgid "{name}'s settings couldn't be copied: {err}"
 msgstr "{name} ayarları kopyalanamadı: {err}"
 
@@ -14734,6 +14830,11 @@ msgstr "{name}, {period}"
 
 msgid "{name}, {period}: no runs"
 msgstr "{name}, {period}: çalışma yok"
+
+msgid ""
+"{name}: closing the game and opening it again, as the script asked ({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed."
+msgstr ""
+"{name}: betiğin istediği gibi oyun kapatılıp yeniden açılıyor (bugün {most} üzerinden {n}). Tüm botları durdur (Ctrl+Shift+S) onu kapalı tutar."
 
 msgid "{name}: fight took too long, leaving it"
 msgstr "{name}: dövüş çok uzun sürdü, bırakılıyor"
@@ -15421,6 +15522,9 @@ msgstr "{who} için {what} bekliyor: {why}"
 msgid "{what} for {who}: {outcome} ({why})"
 msgstr "{who} için {what}: {outcome} ({why})"
 
+msgid "{what} is favorite {n}."
+msgstr "{what}, {n} numaralı favori."
+
 msgid "{what} isn't activated and no fusion beast is on"
 msgstr "{what} etkin değil ve üzerimizde füzyon canavarı yok"
 
@@ -15438,6 +15542,9 @@ msgstr "{what} bulunamadı"
 
 msgid "{what} potion: {item} on key {key}"
 msgstr "{what} iksiri: {key} tuşunda {item}"
+
+msgid "{what} starts again from its first line, its game restarted"
+msgstr "{what} oyunu yeniden başlatıldı, ilk satırından yeniden başlıyor"
 
 msgid "{what} was deleted"
 msgstr "{what} silindi"

@@ -2736,6 +2736,12 @@ msgstr ""
 msgid "Farming time: {used}, {kills} kills, {deaths} deaths"
 msgstr ""
 
+msgid "Favorite {n} is empty. Set it in the menu of the Plans list."
+msgstr ""
+
+msgid "Favorite {n}, {name}, isn't there any more."
+msgstr ""
+
 msgid "Fewer than:"
 msgstr ""
 
@@ -3424,6 +3430,9 @@ msgstr ""
 msgid "It exists again."
 msgstr ""
 
+msgid "It isn't waiting any more."
+msgstr ""
+
 msgid "It never runs again: its day has passed. Change its day in {where}."
 msgstr ""
 
@@ -3878,6 +3887,16 @@ msgid "Missing materials"
 msgstr ""
 
 msgid "Mist World"
+msgstr ""
+
+msgid ""
+"Mist World is running without the agent. Choose File, Settings, Install, then close the game and open it again."
+msgstr ""
+
+msgid "Mist World is running without the agent. Close it and open it again."
+msgstr ""
+
+msgid "Mist World is still starting. Try again in a moment."
 msgstr ""
 
 msgid "Mist World isn't in this folder. Choose the folder that has mw.exe."
@@ -5118,6 +5137,9 @@ msgstr ""
 msgid "S&kills:"
 msgstr ""
 
+msgid "S&kip this time"
+msgstr ""
+
 msgid "S&ounds:"
 msgstr ""
 
@@ -5346,6 +5368,15 @@ msgstr ""
 msgid "Set &when to drink myself"
 msgstr ""
 
+msgid "Set as favorite &1"
+msgstr ""
+
+msgid "Set as favorite &2"
+msgstr ""
+
+msgid "Set as favorite &3"
+msgstr ""
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr ""
 
@@ -5373,6 +5404,9 @@ msgstr ""
 
 msgid ""
 "Settings were imported into {character}. Scan this character before farming if its skills, hotkeys, bag, pets or beasts changed."
+msgstr ""
+
+msgid "Several games at the login screen: &use Uncle Farmer's own"
 msgstr ""
 
 msgid "Several plans fit {name}: {names}. Send the whole name."
@@ -5621,6 +5655,15 @@ msgid "Stand still"
 msgstr ""
 
 msgid "Start a new file after (MB, 0 = never):"
+msgstr ""
+
+msgid "Start favorite &1"
+msgstr ""
+
+msgid "Start favorite &2"
+msgstr ""
+
+msgid "Start favorite &3"
 msgstr ""
 
 msgid "Start or stop the bot (in a game window: that game's bot)"
@@ -9433,6 +9476,9 @@ msgstr ""
 msgid "line {n}: the game gave no description of {item}"
 msgstr ""
 
+msgid "line {n}: the game isn't restarted: {why}"
+msgstr ""
+
 msgid "line {n}: the game's answer has no {name}"
 msgstr ""
 
@@ -10113,7 +10159,13 @@ msgid ""
 "not finished after {n} tries today: left until the next game day (Tools, Daily chores tries it now)"
 msgstr ""
 
+msgid "not from on_stop"
+msgstr ""
+
 msgid "not going into {zone}: nothing protects us there"
+msgstr ""
+
+msgid "not in a character chain or an arnebia transfer"
 msgstr ""
 
 msgid "not in sight"
@@ -10320,10 +10372,16 @@ msgstr ""
 msgid "one cave only: a character goes into one cave a day"
 msgstr ""
 
+msgid "only a plan or a script can"
+msgstr ""
+
 msgid "only in Uncle Farmer"
 msgstr ""
 
 msgid "only the Walk to window walks into zones"
+msgstr ""
+
+msgid "only the run's own script can, not a Before or After farming step"
 msgstr ""
 
 msgid "only while farming; never while following a player or in a dungeon"
@@ -10350,6 +10408,9 @@ msgid "open games started without this version's agent: {n}"
 msgstr ""
 
 msgid "opened a chest ({n} this run)"
+msgstr ""
+
+msgid "opening a game again is unticked in File, Settings"
 msgstr ""
 
 msgid "opening a game for {name}"
@@ -10596,6 +10657,9 @@ msgid ""
 msgstr ""
 
 msgid "respawning: {how}"
+msgstr ""
+
+msgid "restarting the game, as the script asked"
 msgstr ""
 
 msgid "resting"
@@ -10888,6 +10952,9 @@ msgstr ""
 
 msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
+msgstr ""
+
+msgid "something is attacking"
 msgstr ""
 
 msgid "something went wrong with: {chores}"
@@ -11626,6 +11693,10 @@ msgstr ""
 msgid "the blacksmith's menu didn't open"
 msgstr ""
 
+msgid ""
+"the bot can't log in to this character by itself: log in to it once by hand"
+msgstr ""
+
 msgid "the build at the {post} couldn't be confirmed"
 msgstr ""
 
@@ -12122,6 +12193,9 @@ msgid "the level {level} list didn't come up"
 msgstr ""
 
 msgid "the limit of {most} deaths will stop the run before that"
+msgstr ""
+
+msgid "the limit of {n} for today is reached"
 msgstr ""
 
 msgid ""
@@ -12758,6 +12832,9 @@ msgstr ""
 msgid "this half hour's share is already made - the next one in {n} min"
 msgstr ""
 
+msgid "this is a dungeon or a wedding hall"
+msgstr ""
+
 msgid "this isn't a character-settings file"
 msgstr ""
 
@@ -12838,6 +12915,9 @@ msgid "today"
 msgstr ""
 
 msgid "today's practice in the secret room is done"
+msgstr ""
+
+msgid "today's restarts couldn't be counted: {err}"
 msgstr ""
 
 msgid "today's {n} are bought"
@@ -13156,6 +13236,9 @@ msgid ""
 "write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 msgstr ""
 
+msgid "write it as: restart_game  or  restart_game max=N, N from 1 to {most}"
+msgstr ""
+
 msgid ""
 "write it as: sell_collection  or  sell_collection fish (fish, ore or herb)"
 msgstr ""
@@ -13210,6 +13293,9 @@ msgstr ""
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr ""
 
+msgid "you skipped it this time"
+msgstr ""
+
 msgid "your arnebia couldn't be read, so the reserve can't be kept"
 msgstr ""
 
@@ -13232,6 +13318,9 @@ msgid "{action}: '{value}'"
 msgstr ""
 
 msgid "{action}: '{value}' isn't a key the bot can press."
+msgstr ""
+
+msgid "{action}: {name}"
 msgstr ""
 
 msgid "{action}: {why}"
@@ -13949,6 +14038,9 @@ msgstr ""
 msgid "{name}'s game won't be opened again."
 msgstr ""
 
+msgid "{name}'s game wouldn't close, so {what} isn't started again."
+msgstr ""
+
 msgid "{name}'s settings couldn't be copied: {err}"
 msgstr ""
 
@@ -13968,6 +14060,10 @@ msgid "{name}, {period}"
 msgstr ""
 
 msgid "{name}, {period}: no runs"
+msgstr ""
+
+msgid ""
+"{name}: closing the game and opening it again, as the script asked ({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed."
 msgstr ""
 
 msgid "{name}: fight took too long, leaving it"
@@ -14621,6 +14717,9 @@ msgstr ""
 msgid "{what} for {who}: {outcome} ({why})"
 msgstr ""
 
+msgid "{what} is favorite {n}."
+msgstr ""
+
 msgid "{what} isn't activated and no fusion beast is on"
 msgstr ""
 
@@ -14637,6 +14736,9 @@ msgid "{what} not found"
 msgstr ""
 
 msgid "{what} potion: {item} on key {key}"
+msgstr ""
+
+msgid "{what} starts again from its first line, its game restarted"
 msgstr ""
 
 msgid "{what} was deleted"

@@ -2850,6 +2850,12 @@ msgid "Farming time: {used}, {kills} kills, {deaths} deaths"
 msgstr ""
 "Tiempo de farmeo: {used}, {kills} monstruos eliminados, {deaths} muertes"
 
+msgid "Favorite {n} is empty. Set it in the menu of the Plans list."
+msgstr "El favorito {n} está vacío. Asígnalo en el menú de la lista de planes."
+
+msgid "Favorite {n}, {name}, isn't there any more."
+msgstr "El favorito {n}, {name}, ya no existe."
+
 msgid "Fewer than:"
 msgstr "Menos de:"
 
@@ -3583,6 +3589,9 @@ msgstr ""
 msgid "It exists again."
 msgstr "Existe de nuevo."
 
+msgid "It isn't waiting any more."
+msgstr "Ya no está esperando."
+
 msgid "It never runs again: its day has passed. Change its day in {where}."
 msgstr "Ya no se ejecutará nunca: su día ya pasó. Cambia su día en {where}."
 
@@ -4053,6 +4062,19 @@ msgstr "Materiales que faltan"
 
 msgid "Mist World"
 msgstr "Mist World"
+
+msgid ""
+"Mist World is running without the agent. Choose File, Settings, Install, then close the game and open it again."
+msgstr ""
+"Mist World se está ejecutando sin el agente. Elige Archivo, Configuración, Instalar, y después cierra el juego y vuelve a abrirlo."
+
+msgid "Mist World is running without the agent. Close it and open it again."
+msgstr ""
+"Mist World se está ejecutando sin el agente. Ciérralo y vuelve a abrirlo."
+
+msgid "Mist World is still starting. Try again in a moment."
+msgstr ""
+"Mist World todavía se está iniciando. Vuelve a intentarlo en un momento."
 
 msgid "Mist World isn't in this folder. Choose the folder that has mw.exe."
 msgstr "Mist World no está en esta carpeta. Elige la carpeta que tiene mw.exe."
@@ -5373,6 +5395,9 @@ msgstr "Mostrar (&h):"
 msgid "S&kills:"
 msgstr "Habilidades (&k):"
 
+msgid "S&kip this time"
+msgstr "&Omitir esta vez"
+
 msgid "S&ounds:"
 msgstr "S&onidos:"
 
@@ -5608,6 +5633,15 @@ msgstr "Envía wait y de 1 a 999 minutos, por ejemplo: wait 45"
 msgid "Set &when to drink myself"
 msgstr "Fijar yo mismo cuándo beber (&W)"
 
+msgid "Set as favorite &1"
+msgstr "Guardar como favorito &1"
+
+msgid "Set as favorite &2"
+msgstr "Guardar como favorito &2"
+
+msgid "Set as favorite &3"
+msgstr "Guardar como favorito &3"
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr ""
 "Configura primero la transferencia de arnebia: Herramientas, Transferencia de arnebia."
@@ -5642,6 +5676,10 @@ msgid ""
 "Settings were imported into {character}. Scan this character before farming if its skills, hotkeys, bag, pets or beasts changed."
 msgstr ""
 "Los ajustes se importaron en {character}. Analiza este personaje antes de farmear si cambiaron sus habilidades, teclas rápidas, bolsa, mascotas o bestias."
+
+msgid "Several games at the login screen: &use Uncle Farmer's own"
+msgstr ""
+"Varios juegos en la pantalla de inicio de sesión: &usar los de Uncle Farmer"
 
 msgid "Several plans fit {name}: {names}. Send the whole name."
 msgstr "Varios planes coinciden con {name}: {names}. Envía el nombre completo."
@@ -5907,6 +5945,15 @@ msgstr "Quedarse quieto"
 
 msgid "Start a new file after (MB, 0 = never):"
 msgstr "Empezar un archivo nuevo tras (MB, 0 = nunca):"
+
+msgid "Start favorite &1"
+msgstr "Iniciar el favorito &1"
+
+msgid "Start favorite &2"
+msgstr "Iniciar el favorito &2"
+
+msgid "Start favorite &3"
+msgstr "Iniciar el favorito &3"
 
 msgid "Start or stop the bot (in a game window: that game's bot)"
 msgstr "Iniciar o detener el bot (en una ventana de juego: el bot de ese juego)"
@@ -10068,6 +10115,9 @@ msgstr "línea {n}: el juego no dijo lo que llevas puesto"
 msgid "line {n}: the game gave no description of {item}"
 msgstr "línea {n}: el juego no dio la descripción de {item}"
 
+msgid "line {n}: the game isn't restarted: {why}"
+msgstr "línea {n}: el juego no se reinicia: {why}"
+
 msgid "line {n}: the game's answer has no {name}"
 msgstr "línea {n}: la respuesta del juego no tiene {name}"
 
@@ -10805,8 +10855,14 @@ msgid ""
 msgstr ""
 "sin terminar tras {n} intentos hoy: se deja hasta el próximo día de juego (Herramientas, Tareas diarias la intenta ahora)"
 
+msgid "not from on_stop"
+msgstr "no desde on_stop"
+
 msgid "not going into {zone}: nothing protects us there"
 msgstr "no entro en {zone}: nada nos protege allí"
+
+msgid "not in a character chain or an arnebia transfer"
+msgstr "no en una cadena de personajes ni en una transferencia de arnebia"
 
 msgid "not in sight"
 msgstr "no está a la vista"
@@ -11024,11 +11080,18 @@ msgstr "una vez, {date} a las {time}"
 msgid "one cave only: a character goes into one cave a day"
 msgstr "una sola cueva: un personaje entra en una cueva por día"
 
+msgid "only a plan or a script can"
+msgstr "solo puede hacerlo un plan o un script"
+
 msgid "only in Uncle Farmer"
 msgstr "solo en Uncle Farmer"
 
 msgid "only the Walk to window walks into zones"
 msgstr "solo la ventana Caminar a entra en las zonas"
+
+msgid "only the run's own script can, not a Before or After farming step"
+msgstr ""
+"solo puede hacerlo el script de la ejecución, no un paso de Antes o Después de farmear"
 
 msgid "only while farming; never while following a player or in a dungeon"
 msgstr "solo al farmear; nunca al seguir a un jugador ni en una mazmorra"
@@ -11057,6 +11120,9 @@ msgstr "juegos abiertos que se iniciaron sin el agente de esta versión: {n}"
 
 msgid "opened a chest ({n} this run)"
 msgstr "abrió un cofre ({n} en esta ejecución)"
+
+msgid "opening a game again is unticked in File, Settings"
+msgstr "volver a abrir un juego está desmarcado en Archivo, Configuración"
 
 msgid "opening a game for {name}"
 msgstr "abriendo un juego para {name}"
@@ -11312,6 +11378,9 @@ msgstr ""
 
 msgid "respawning: {how}"
 msgstr "reapareciendo: {how}"
+
+msgid "restarting the game, as the script asked"
+msgstr "reiniciando el juego, como pidió el script"
 
 msgid "resting"
 msgstr "descansando"
@@ -11619,6 +11688,9 @@ msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
 msgstr ""
 "otra persona disolvió el equipo o tomó el mando: en esta ejecución ya no lo gestiono"
+
+msgid "something is attacking"
+msgstr "algo está atacando"
 
 msgid "something went wrong with: {chores}"
 msgstr "algo ha salido mal con: {chores}"
@@ -12403,6 +12475,11 @@ msgstr "el herrero no pidió confirmar"
 msgid "the blacksmith's menu didn't open"
 msgstr "el menú del herrero no se abrió"
 
+msgid ""
+"the bot can't log in to this character by itself: log in to it once by hand"
+msgstr ""
+"el bot no puede iniciar sesión con este personaje por sí solo: inicia sesión con él una vez a mano"
+
 msgid "the build at the {post} couldn't be confirmed"
 msgstr "no se pudo confirmar la construcción en {post}"
 
@@ -12951,6 +13028,9 @@ msgstr "la lista de nivel {level} no apareció"
 
 msgid "the limit of {most} deaths will stop the run before that"
 msgstr "el límite de {most} muertes detendrá la ejecución antes de eso"
+
+msgid "the limit of {n} for today is reached"
+msgstr "se alcanzó el límite de {n} de hoy"
 
 msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
@@ -13634,6 +13714,9 @@ msgstr ""
 msgid "this half hour's share is already made - the next one in {n} min"
 msgstr "el reparto de esta media hora ya está hecho: el próximo en {n} min"
 
+msgid "this is a dungeon or a wedding hall"
+msgstr "esto es una mazmorra o un salón de bodas"
+
 msgid "this isn't a character-settings file"
 msgstr "esto no es un archivo de ajustes de personaje"
 
@@ -13723,6 +13806,9 @@ msgstr "hoy"
 
 msgid "today's practice in the secret room is done"
 msgstr "la práctica de hoy en la sala secreta ya está hecha"
+
+msgid "today's restarts couldn't be counted: {err}"
+msgstr "no se pudieron contar los reinicios de hoy: {err}"
 
 msgid "today's {n} are bought"
 msgstr "los {n} de hoy están comprados"
@@ -14056,6 +14142,9 @@ msgid ""
 msgstr ""
 "escríbelo así: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 
+msgid "write it as: restart_game  or  restart_game max=N, N from 1 to {most}"
+msgstr "escríbelo así: restart_game  o  restart_game max=N, con N de 1 a {most}"
+
 msgid ""
 "write it as: sell_collection  or  sell_collection fish (fish, ore or herb)"
 msgstr ""
@@ -14115,6 +14204,9 @@ msgstr "te uniste a la pandilla hoy: el juego no permite construir hasta mañana
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr "te uniste a la pandilla hoy: el juego no permite donar hasta mañana"
 
+msgid "you skipped it this time"
+msgstr "lo has omitido esta vez"
+
 msgid "your arnebia couldn't be read, so the reserve can't be kept"
 msgstr "no se pudo leer tu arnebia, así que no se puede respetar la reserva"
 
@@ -14138,6 +14230,9 @@ msgstr "{action}: '{value}'"
 
 msgid "{action}: '{value}' isn't a key the bot can press."
 msgstr "{action}: '{value}' no es una tecla que el bot pueda pulsar."
+
+msgid "{action}: {name}"
+msgstr "{action}: {name}"
 
 msgid "{action}: {why}"
 msgstr "{action}: {why}"
@@ -14906,6 +15001,9 @@ msgstr ""
 msgid "{name}'s game won't be opened again."
 msgstr "El juego de {name} no se volverá a abrir."
 
+msgid "{name}'s game wouldn't close, so {what} isn't started again."
+msgstr "El juego de {name} no se cerró, así que {what} no se vuelve a iniciar."
+
 msgid "{name}'s settings couldn't be copied: {err}"
 msgstr "No se pudieron copiar los ajustes de {name}: {err}"
 
@@ -14927,6 +15025,11 @@ msgstr "{name}, {period}"
 
 msgid "{name}, {period}: no runs"
 msgstr "{name}, {period}: sin ejecuciones"
+
+msgid ""
+"{name}: closing the game and opening it again, as the script asked ({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed."
+msgstr ""
+"{name}: cerrando el juego y volviendo a abrirlo, como pidió el script ({n} de {most} hoy). Detener todos los bots (Ctrl+Shift+S) lo deja cerrado."
 
 msgid "{name}: fight took too long, leaving it"
 msgstr "{name}: el combate duró demasiado, lo dejo"
@@ -15623,6 +15726,9 @@ msgstr "{what} para {who} está en espera: {why}"
 msgid "{what} for {who}: {outcome} ({why})"
 msgstr "{what} para {who}: {outcome} ({why})"
 
+msgid "{what} is favorite {n}."
+msgstr "{what} es el favorito {n}."
+
 msgid "{what} isn't activated and no fusion beast is on"
 msgstr "{what} no está activado y no hay ninguna bestia de fusión activa"
 
@@ -15640,6 +15746,9 @@ msgstr "no se ha encontrado {what}"
 
 msgid "{what} potion: {item} on key {key}"
 msgstr "poción de {what}: {item} en la tecla {key}"
+
+msgid "{what} starts again from its first line, its game restarted"
+msgstr "{what} vuelve a empezar desde su primera línea, con el juego reiniciado"
 
 msgid "{what} was deleted"
 msgstr "se eliminó {what}"

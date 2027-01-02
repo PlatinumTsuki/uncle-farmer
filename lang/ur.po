@@ -2835,6 +2835,12 @@ msgstr "Kheti ki jagah"
 msgid "Farming time: {used}, {kills} kills, {deaths} deaths"
 msgstr "Farming ka waqt: {used}, {kills} kills, {deaths} maut"
 
+msgid "Favorite {n} is empty. Set it in the menu of the Plans list."
+msgstr "Favorite {n} khali hai. Plans ki list ke menu se set karein."
+
+msgid "Favorite {n}, {name}, isn't there any more."
+msgstr "Favorite {n}, {name}, ab maujood nahi."
+
 msgid "Fewer than:"
 msgstr "Se kam:"
 
@@ -3568,6 +3574,9 @@ msgstr ""
 msgid "It exists again."
 msgstr "Woh phir maujood hai."
 
+msgid "It isn't waiting any more."
+msgstr "Ab yeh intezar mein nahi hai."
+
 msgid "It never runs again: its day has passed. Change its day in {where}."
 msgstr ""
 "Yeh ab kabhi nahin chalega: us ka din guzar gaya. Us ka din {where} mein badlein."
@@ -4037,6 +4046,19 @@ msgstr "Kam maal"
 
 msgid "Mist World"
 msgstr "Mist World"
+
+msgid ""
+"Mist World is running without the agent. Choose File, Settings, Install, then close the game and open it again."
+msgstr ""
+"Mist World agent ke baghair chal raha hai. File, Tarteeb, Install chunein, phir game band karke dobara kholein."
+
+msgid "Mist World is running without the agent. Close it and open it again."
+msgstr ""
+"Mist World agent ke baghair chal raha hai. Use band karke dobara kholein."
+
+msgid "Mist World is still starting. Try again in a moment."
+msgstr ""
+"Mist World abhi shuru ho raha hai. Thori der baad dobara koshish karein."
 
 msgid "Mist World isn't in this folder. Choose the folder that has mw.exe."
 msgstr ""
@@ -5351,6 +5373,9 @@ msgstr "&Dikhayein:"
 msgid "S&kills:"
 msgstr "S&kills:"
 
+msgid "S&kip this time"
+msgstr "Is &dafa chhor dein"
+
 msgid "S&ounds:"
 msgstr "&Sounds:"
 
@@ -5587,6 +5612,15 @@ msgstr "Yeh bhejein: wait aur 1 se 999 minute, maslan: wait 45"
 msgid "Set &when to drink myself"
 msgstr "K&ab peena hai khud set karein"
 
+msgid "Set as favorite &1"
+msgstr "Favorite &1 banayein"
+
+msgid "Set as favorite &2"
+msgstr "Favorite &2 banayein"
+
+msgid "Set as favorite &3"
+msgstr "Favorite &3 banayein"
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr "Pehle arnebia ki muntaqili tayyar karein: Tools, Arnebia transfer."
 
@@ -5620,6 +5654,9 @@ msgid ""
 "Settings were imported into {character}. Scan this character before farming if its skills, hotkeys, bag, pets or beasts changed."
 msgstr ""
 "Tarteeb {character} mein import ho gayi hain. Farming se pehle is character ko scan karein agar is ki skills, hotkeys, bag, pets ya beasts badal gaye hain."
+
+msgid "Several games at the login screen: &use Uncle Farmer's own"
+msgstr "Login screen par kai games: Uncle Farmer wale &istemal karein"
 
 msgid "Several plans fit {name}: {names}. Send the whole name."
 msgstr "{name} ke liye kai plans milte hain: {names}. Poora naam bhejein."
@@ -5882,6 +5919,15 @@ msgstr "Khare rahein"
 
 msgid "Start a new file after (MB, 0 = never):"
 msgstr "Nayi file kab shuru karein (MB, 0 = kabhi nahi):"
+
+msgid "Start favorite &1"
+msgstr "Favorite &1 shuru karein"
+
+msgid "Start favorite &2"
+msgstr "Favorite &2 shuru karein"
+
+msgid "Start favorite &3"
+msgstr "Favorite &3 shuru karein"
 
 msgid "Start or stop the bot (in a game window: that game's bot)"
 msgstr "Bot shuru ya band karein (game window mein: us game ka bot)"
@@ -10012,6 +10058,9 @@ msgstr "line {n}: game ne nahi bataya ke aap ne kya pehna hua hai"
 msgid "line {n}: the game gave no description of {item}"
 msgstr "line {n}: game ne {item} ki description nahi di"
 
+msgid "line {n}: the game isn't restarted: {why}"
+msgstr "line {n}: game dobara shuru nahi ki gayi: {why}"
+
 msgid "line {n}: the game's answer has no {name}"
 msgstr "line {n}: game ke jawab mein {name} nahi hai"
 
@@ -10747,8 +10796,14 @@ msgid ""
 msgstr ""
 "aaj {n} koshishon ke baad bhi poora nahin hua: agle game day tak chhor diya (Auzar, Roz ke kaam abhi koshish karta hai)"
 
+msgid "not from on_stop"
+msgstr "on_stop se nahi"
+
 msgid "not going into {zone}: nothing protects us there"
 msgstr "{zone} mein nahi ja rahe: wahan kuch humein nahi bachata"
+
+msgid "not in a character chain or an arnebia transfer"
+msgstr "character chain ya arnebia transfer mein nahi"
 
 msgid "not in sight"
 msgstr "nazar mein nahi"
@@ -10964,11 +11019,18 @@ msgstr "aik baar, {date} ko {time} baje"
 msgid "one cave only: a character goes into one cave a day"
 msgstr "sirf ek ghaar: kirdaar din mein ek hi ghaar mein jata hai"
 
+msgid "only a plan or a script can"
+msgstr "sirf plan ya script kar sakta hai"
+
 msgid "only in Uncle Farmer"
 msgstr "sirf Uncle Farmer mein"
 
 msgid "only the Walk to window walks into zones"
 msgstr "sirf Yahan tak chalna wali window zones ke andar jati hai"
+
+msgid "only the run's own script can, not a Before or After farming step"
+msgstr ""
+"sirf run ki apni script kar sakti hai, Before ya After farming ka step nahi"
 
 msgid "only while farming; never while following a player or in a dungeon"
 msgstr ""
@@ -10998,6 +11060,9 @@ msgstr "khuli games jo is version ke agent ke baghair shuru huin: {n}"
 
 msgid "opened a chest ({n} this run)"
 msgstr "ek chest khola (is run mein {n})"
+
+msgid "opening a game again is unticked in File, Settings"
+msgstr "File, Tarteeb mein game dobara kholne par tick nahi hai"
 
 msgid "opening a game for {name}"
 msgstr "{name} ke liye game khola ja raha hai"
@@ -11253,6 +11318,9 @@ msgstr ""
 
 msgid "respawning: {how}"
 msgstr "respawn ho rahe hain: {how}"
+
+msgid "restarting the game, as the script asked"
+msgstr "script ke kehne par game dobara shuru ki ja rahi hai"
 
 msgid "resting"
 msgstr "aaram"
@@ -11559,6 +11627,9 @@ msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
 msgstr ""
 "kisi aur ne team disband kar di ya le li: is run mein ab team nahi sambhali jayegi"
+
+msgid "something is attacking"
+msgstr "koi hamla kar raha hai"
 
 msgid "something went wrong with: {chores}"
 msgstr "in mein kuch ghalat hua: {chores}"
@@ -12345,6 +12416,11 @@ msgstr "blacksmith ne tasdeeq nahi poochi"
 msgid "the blacksmith's menu didn't open"
 msgstr "blacksmith ka menu nahi khula"
 
+msgid ""
+"the bot can't log in to this character by itself: log in to it once by hand"
+msgstr ""
+"bot is character mein khud login nahi kar sakta: ek baar haath se login karein"
+
 msgid "the build at the {post} couldn't be confirmed"
 msgstr "{post} par build ki tasdeeq nahi ho saki"
 
@@ -12888,6 +12964,9 @@ msgstr "level {level} ki list nahi aayi"
 
 msgid "the limit of {most} deaths will stop the run before that"
 msgstr "{most} deaths ki hadd run ko us se pehle rok degi"
+
+msgid "the limit of {n} for today is reached"
+msgstr "aaj ki {n} ki had poori ho gayi"
 
 msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
@@ -13562,6 +13641,9 @@ msgstr ""
 msgid "this half hour's share is already made - the next one in {n} min"
 msgstr "is aadhe ghante ka share ho chuka hai - agla {n} min mein"
 
+msgid "this is a dungeon or a wedding hall"
+msgstr "yeh dungeon ya wedding hall hai"
+
 msgid "this isn't a character-settings file"
 msgstr "yeh character settings file nahin hai"
 
@@ -13650,6 +13732,9 @@ msgstr "aaj"
 
 msgid "today's practice in the secret room is done"
 msgstr "aaj ki secret room mashq ho chuki hai"
+
+msgid "today's restarts couldn't be counted: {err}"
+msgstr "aaj ke restarts gine nahi ja sake: {err}"
 
 msgid "today's {n} are bought"
 msgstr "aaj ke {n} khareede ja chuke"
@@ -13981,6 +14066,10 @@ msgid ""
 msgstr ""
 "isay is tarah likhain: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 
+msgid "write it as: restart_game  or  restart_game max=N, N from 1 to {most}"
+msgstr ""
+"is tarah likhein: restart_game  ya  restart_game max=N, N 1 se {most} tak"
+
 msgid ""
 "write it as: sell_collection  or  sell_collection fish (fish, ore or herb)"
 msgstr ""
@@ -14039,6 +14128,9 @@ msgstr "aap aaj gang mein aaye: game kal tak build nahi karne deta"
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr "aap aaj gang mein aaye: game kal tak donation nahi karne deta"
 
+msgid "you skipped it this time"
+msgstr "aap ne is dafa ise chhor diya"
+
 msgid "your arnebia couldn't be read, so the reserve can't be kept"
 msgstr ""
 "aap ka arnebia parha nahi ja saka, is liye reserve qaaim nahi rakha ja sakta"
@@ -14063,6 +14155,9 @@ msgstr "{action}: '{value}'"
 
 msgid "{action}: '{value}' isn't a key the bot can press."
 msgstr "{action}: '{value}' aisi key nahi hai jo bot daba sakta ho."
+
+msgid "{action}: {name}"
+msgstr "{action}: {name}"
 
 msgid "{action}: {why}"
 msgstr "{action}: {why}"
@@ -14835,6 +14930,9 @@ msgstr ""
 msgid "{name}'s game won't be opened again."
 msgstr "{name} ka game dobara nahi khola jayega."
 
+msgid "{name}'s game wouldn't close, so {what} isn't started again."
+msgstr "{name} ki game band nahi hui, is liye {what} dobara shuru nahi ho raha."
+
 msgid "{name}'s settings couldn't be copied: {err}"
 msgstr "{name} ki settings copy nahi ho sakin: {err}"
 
@@ -14855,6 +14953,11 @@ msgstr "{name}, {period}"
 
 msgid "{name}, {period}: no runs"
 msgstr "{name}, {period}: koi run nahi"
+
+msgid ""
+"{name}: closing the game and opening it again, as the script asked ({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed."
+msgstr ""
+"{name}: script ke kehne par game band karke dobara kholi ja rahi hai (aaj {most} mein se {n}). Har bot rokna (Ctrl+Shift+S) ise band rakhta hai."
 
 msgid "{name}: fight took too long, leaving it"
 msgstr "{name}: ladai bohot lambi ho gayi, ise chhor rahe hain"
@@ -15548,6 +15651,9 @@ msgstr "{who} ke liye {what} intezar mein hai: {why}"
 msgid "{what} for {who}: {outcome} ({why})"
 msgstr "{who} ke liye {what}: {outcome} ({why})"
 
+msgid "{what} is favorite {n}."
+msgstr "{what} favorite {n} hai."
+
 msgid "{what} isn't activated and no fusion beast is on"
 msgstr "{what} activate nahi hai aur koi fusion beast on nahi hai"
 
@@ -15565,6 +15671,9 @@ msgstr "{what} nahi mila"
 
 msgid "{what} potion: {item} on key {key}"
 msgstr "{what} potion: {item} key {key} par"
+
+msgid "{what} starts again from its first line, its game restarted"
+msgstr "{what} apni pehli line se dobara shuru hota hai, game restart ho gayi"
 
 msgid "{what} was deleted"
 msgstr "{what} mita diya gaya"
