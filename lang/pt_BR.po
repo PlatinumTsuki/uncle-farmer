@@ -4578,6 +4578,9 @@ msgstr ""
 msgid "One script of the day (to read, change or schedule)"
 msgstr "Um script do dia (para ler, mudar ou agendar)"
 
+msgid "Only above HP (%):"
+msgstr "Somente a partir deste HP (%):"
+
 msgid "Only areas whose monsters are at most this many levels a&bove you:"
 msgstr ""
 "Somente áreas cujos monstros estejam até esta quantidade de níveis &acima de você:"
@@ -4606,6 +4609,9 @@ msgstr "Só quando eu apertar Iniciar"
 
 msgid "Only while the Chat window is open"
 msgstr "Somente enquanto a janela de bate-papo estiver aberta"
+
+msgid "Open a chest next to me even when attac&ked"
+msgstr "Abr&ir um baú ao meu lado mesmo sendo atacado"
 
 msgid "Open another game &window"
 msgstr "Abrir &outra janela do jogo"
@@ -8222,6 +8228,9 @@ msgid ""
 "attacked {secs} s ago - the fusion beast waits until {quiet} s without an attack"
 msgstr ""
 "foi atacado há {secs} s — a besta de fusão aguardará {quiet} s sem ataques"
+
+msgid "attacked, but a chest is right here: opening it first"
+msgstr "sob ataque, mas há um baú bem ao lado: ele é aberto primeiro"
 
 msgid "attacking guards with the {key} key"
 msgstr "atacando guardas com a tecla {key}"

@@ -47,6 +47,11 @@ it on one map counts on another.
 Farming inside a danger zone (engine/zonefarm), a chest is opened there like any other. A reason to
 leave the zone comes first: none is started then, and one under way stops, to be tried later
 (hazards.errand). A talk cut short that way is no failure of the chest's.
+
+Something hitting us comes first, unless the player asks otherwise (profile chest_under_attack, off):
+then a chest next to us (NEAR) is still opened while our HP is at chest_attack_hp or above, with no
+boss near it, once per chest - after that the fight comes first. HP that falls under the mark on the
+way drops it.
 """
 
 from __future__ import annotations
@@ -59,7 +64,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import jsonio
 from ..i18n import _
-from . import bosses, hazards, transactions
+from . import bosses, combat, hazards, transactions
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -77,6 +82,8 @@ EMPTY_FOR = 1.5               # seconds it stays empty there before the chest is
                               # just entered may not have shown everything yet)
 LOOT_WAIT = 3.0               # seconds the chest's arnebia and items get to reach the bag
 JUDGED_FOR = PAUSE            # seconds after our last choice the bag still says whose the chest was
+NEAR = 4.0                    # tiles and steps: a chest this close may be opened while we are attacked
+NEAR_BOSS = 40                # under attack, with boss_distance off: a boss this near still keeps us off
 
 WENT = "went"                 # how a chest was found gone: right after our choice,
 TAKEN = "taken"               # as we got to it or talked to it,
@@ -109,6 +116,7 @@ class Chests:
         self.seen: dict[int, tuple[Any, float, float, float]] = {}   # chest id -> (map, x, y, when)
         self.empty: dict[int, float] = {}    # chest id -> since when its place is seen without it
         self.ours_at: dict[Any, float] = {}  # map -> our last choice on a chest of it that went after one
+        self.dared: set[int] = set()         # chest ids tried while we were attacked (once each)
 
     def note(self, snap: dict[str, Any], now: float) -> None:
         """Every look at the game (snap): the chests in sight, kept with where and when. A chest
@@ -211,6 +219,7 @@ class Chests:
         self.failed.pop(cid, None)
         self.unanswered.pop(cid, None)
         self.said.pop(cid, None)
+        self.dared.discard(cid)
 
 
 def is_chest(e: dict[str, Any]) -> bool:
@@ -234,10 +243,18 @@ def stops_walk(bot: Bot, snap: dict[str, Any]) -> bool:
     return _to_judge(bot, snap) is not None or bool(in_sight(snap)) and pick(bot, snap) is not None
 
 
+def dares(bot: Bot, snap: dict[str, Any]) -> bool:
+    """Whether a chest next to us may be opened while something hits us (profile
+    chest_under_attack): our HP is at chest_attack_hp or above."""
+    if not bot.p.get("chest_under_attack", False):
+        return False
+    return combat.hp_pct(snap.get("self") or {}) >= bot.p.get("chest_attack_hp", 70)
+
+
 def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
     """The chest to open now: the nearest one in sight we can walk to, no boss near it and not
-    left alone. None when there is none, when something is hitting us (that fight first), or when a
-    danger zone we farm must be left first."""
+    left alone. None when there is none, when something is hitting us (that fight first, unless
+    dares and the chest is next to us, once), or when a danger zone we farm must be left first."""
     found = in_sight(snap)
     known: Chests | None = getattr(bot, "chests", None)
     if (not found and not (known and known.seen)) or not bot.p.get("open_chests", True) or bot.in_instance:
@@ -245,9 +262,12 @@ def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
     now = bot.clock.time()
     where: dict[str, Any] = snap.get("map") or {}
     found += bot.chests.remembered(where.get("id"), now, {e["id"] for e in found})
-    if not found or bot.attackers() or hazards.leave_due(bot):
+    if not found:
         return None
-    keep = bot.p.get("boss_distance", 40)
+    attacked = bool(bot.attackers())
+    if attacked and not dares(bot, snap) or hazards.leave_due(bot):
+        return None
+    keep = bot.p.get("boss_distance", 40) or (NEAR_BOSS if attacked else 0)
     boss_list = bosses.in_sight(snap) if keep else []
     mine = bosses.player_no_go(bot)          # a chest in a no-go circle the player drew stays there
     best: tuple[float, dict[str, Any]] | None = None
@@ -256,10 +276,22 @@ def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
             continue
         if mine and not bosses.clear_of((e["x"], e["y"]), mine):
             continue
-        steps = bot.walk_dist(snap, e, REMEMBERED_STEPS if e.get("remembered") else MOST_STEPS)
+        if attacked and (e.get("remembered") or e["id"] in bot.chests.dared):
+            continue
+        most = NEAR if attacked else REMEMBERED_STEPS if e.get("remembered") else MOST_STEPS
+        steps = bot.walk_dist(snap, e, most)
         if steps != math.inf and (best is None or steps < best[0]):
             best = (steps, e)
     return best[1] if best else None
+
+
+def _too_hurt(bot: Bot, cid: int) -> bool:
+    """Under attack with the box ticked: note our one try on this chest, and True once our HP has
+    fallen under the mark. Never with the box unticked, as before."""
+    if not bot.p.get("chest_under_attack", False) or not bot.attackers():
+        return False
+    bot.chests.dared.add(cid)
+    return not dares(bot, bot.snap())
 
 
 def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
@@ -281,7 +313,9 @@ def _go_for(bot: Bot, snap: dict[str, Any], chest: dict[str, Any]) -> None:
     """open_nearby's walk, opening and words for the chest picked."""
     me = snap["self"]
     n = int(round(math.hypot(chest["x"] - me["x"], chest["y"] - me["y"])))
-    if chest.get("remembered"):
+    if bot.p.get("chest_under_attack", False) and bot.attackers():
+        bot.log(_("attacked, but a chest is right here: opening it first"))
+    elif chest.get("remembered"):
         bot.log(_("going back to the chest seen {n} steps away: going to open it", n=n))
     else:
         bot.log(_("a chest in sight, {n} steps away: going to open it", n=n))
@@ -480,6 +514,8 @@ def _open(bot: Bot, chest: dict[str, Any], mid: Any) -> bool:
 
     first: Choice | None = None
     while True:
+        if _too_hurt(bot, cid):
+            return False                   # the fight first
         with _said_once(bot, heard):
             talked = bot.talk(NAME, at=(chest["x"], chest["y"]))
         if not talked:
@@ -491,6 +527,8 @@ def _open(bot: Bot, chest: dict[str, Any], mid: Any) -> bool:
                 # at us at every talk
                 if missed >= TRIES or not bot.attackers():
                     c.pause(cid, bot.clock.time())
+            return False
+        if _too_hurt(bot, cid):            # the menu is up: nothing chosen, closed by the caller
             return False
         keys = c.failed.get(cid, 0) > 0 and bot.p.get("menu_keys_retry", False)
         choice = first or Choice(_bag(bot), _fed(bot), mid)
@@ -506,19 +544,28 @@ def _open(bot: Bot, chest: dict[str, Any], mid: Any) -> bool:
         failed = c.failed[cid] = c.failed.get(cid, 0) + 1
         again = failed < TRIES and _still(bot, cid)
         if chosen is not None:     # (else choose() has said why nothing was chosen)
-            if again and bot.p.get("menu_keys_retry", False):
-                bot.log(_("chose \"Open the chest\" but the chest is still there - once more with the keys"))
-            else:
-                bot.log(_("chose \"Open the chest\" but the chest is still there"))
+            _say_still_there(bot, again)
         if not again:
             break
         bot.close_dialogs()        # a menu the game left open would take the walking keys
     if failed >= TRIES:
         c.pause(cid, bot.clock.time())
-    said = chores.said_since(bot, since)
+    _log_said(bot, chores.said_since(bot, since))
+    return False
+
+
+def _log_said(bot: Bot, said: list[str]) -> None:
+    """What the game said while a chest didn't open, into the log."""
     if said:
         bot.log(_("the game said: {lines}", lines=" / ".join(said[-3:])))
-    return False
+
+
+def _say_still_there(bot: Bot, again: bool) -> None:
+    """The log line for a chest still there after "Open the chest"."""
+    if again and bot.p.get("menu_keys_retry", False):
+        bot.log(_("chose \"Open the chest\" but the chest is still there - once more with the keys"))
+    else:
+        bot.log(_("chose \"Open the chest\" but the chest is still there"))
 
 
 def _went(bot: Bot, cid: int) -> bool:

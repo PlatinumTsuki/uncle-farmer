@@ -4557,6 +4557,9 @@ msgstr ""
 msgid "One script of the day (to read, change or schedule)"
 msgstr "Tek bir günün betiği (okumak, değiştirmek ya da zamanlamak için)"
 
+msgid "Only above HP (%):"
+msgstr "Yalnızca HP en az (%):"
+
 msgid "Only areas whose monsters are at most this many levels a&bove you:"
 msgstr ""
 "Yalnızca canavarları &senden en fazla bu kadar seviye yüksek olan alanlar:"
@@ -4585,6 +4588,9 @@ msgstr "Yalnızca Başlat'a bastığımda"
 
 msgid "Only while the Chat window is open"
 msgstr "Yalnızca Sohbet penceresi açıkken"
+
+msgid "Open a chest next to me even when attac&ked"
+msgstr "Saldırı altında b&ile yanımdaki sandığı aç"
 
 msgid "Open another game &window"
 msgstr "Başka bir oyun penceresi aç (&W)"
@@ -8163,6 +8169,9 @@ msgid ""
 "attacked {secs} s ago - the fusion beast waits until {quiet} s without an attack"
 msgstr ""
 "{secs} sn önce saldırıya uğradım - füzyon canavarı saldırısız {quiet} sn geçene kadar bekliyor"
+
+msgid "attacked, but a chest is right here: opening it first"
+msgstr "saldırı altında ama sandık hemen yanımızda: önce o açılıyor"
 
 msgid "attacking guards with the {key} key"
 msgstr "muhafızlara {key} tuşuyla saldırılıyor"

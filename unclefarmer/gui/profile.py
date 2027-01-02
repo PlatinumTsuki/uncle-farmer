@@ -1275,6 +1275,9 @@ class AdvancedDialog(Dialog):
         self.chase = f.number(_("&Chase monsters up to this many steps away (patrol loops):"),
                               p.get("chase_range", 40), 5, 150)
         self.open_chests = f.check(_("&Open the chests that turn up while farming"), p.get("open_chests", True))
+        self.chest_attacked, self.chest_attack_hp = f.optional(
+            _("Open a chest next to me even when attac&ked"), p.get("chest_under_attack", False),
+            _("Only above HP (%):"), p.get("chest_attack_hp", 70), 1, 100)
         hunt = p.get("chest_hunt_minutes", 5)
         self.hunt_on, self.hunt_minutes = f.optional(
             _("&Look for a chest the game announces on the map"), bool(hunt),
@@ -1493,6 +1496,8 @@ class AdvancedDialog(Dialog):
         p["elf_plain_channels"] = self.plain_channels.GetValue()
         p["chase_range"] = self.chase.GetValue()
         p["open_chests"] = self.open_chests.GetValue()
+        p["chest_under_attack"] = self.chest_attacked.GetValue()
+        p["chest_attack_hp"] = self.chest_attack_hp.GetValue()
         p["no_kill_minutes"] = self.no_kill.GetValue() if self.no_kill_on.GetValue() else 0
         p["chest_hunt_minutes"] = self.hunt_minutes.GetValue() if self.hunt_on.GetValue() else 0
         p["smart_skills"] = self.smart.GetValue()

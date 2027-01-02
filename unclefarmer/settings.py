@@ -209,6 +209,8 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "boss_fight_keep": False,  # a character that fights from afar keeps boss_fight_steps from a boss it fights (engine/bossrange.py)
     "boss_fight_steps": 19,    # ...that many (5 to 30): the boss skills that hurt reach 15, a ranged attack 20
     "open_chests": True,      # farming: walk to a treasure chest that comes into sight and open it (engine/chests.py)
+    "chest_under_attack": False,  # ... a chest next to us even while attacked, once ...
+    "chest_attack_hp": 70,    # ... while our HP is at this percent or above
     "skip_demonized_elites": False,   # farming: never pick a "demonized" elite (not a boss) as a target
     "chest_hunt_minutes": 5,  # farming: our map's chest announced -> look for it this long (engine/chesthunt.py); 0: off
     "no_kill_minutes": 10,    # farming: no kill for this long -> another part of the map, the third time stop (engine/watchdog.py); 0: off
@@ -500,6 +502,8 @@ class Profile(BaseModel):
     xp_cards: list[float] | None = PROFILE_DEFAULTS["xp_cards"]
     xp_card_pause: bool = PROFILE_DEFAULTS["xp_card_pause"]
     open_chests: bool = PROFILE_DEFAULTS["open_chests"]
+    chest_under_attack: bool = PROFILE_DEFAULTS["chest_under_attack"]
+    chest_attack_hp: int = PROFILE_DEFAULTS["chest_attack_hp"]
     boss_leave: bool = PROFILE_DEFAULTS["boss_leave"]
     boss_walk_offs: int = PROFILE_DEFAULTS["boss_walk_offs"]
     boss_away_first: int = PROFILE_DEFAULTS["boss_away_first"]

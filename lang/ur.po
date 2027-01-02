@@ -4576,6 +4576,9 @@ msgstr ""
 msgid "One script of the day (to read, change or schedule)"
 msgstr "Din ka ek script (parhne, badalne ya schedule karne ke liye)"
 
+msgid "Only above HP (%):"
+msgstr "Sirf jab HP kam se kam ho (%):"
+
 msgid "Only areas whose monsters are at most this many levels a&bove you:"
 msgstr ""
 "Sirf woh ilaqe jin ke monsters aap se zyada se zyada itne level &upar hon:"
@@ -4604,6 +4607,9 @@ msgstr "Sirf jab main Start dabaun"
 
 msgid "Only while the Chat window is open"
 msgstr "Sirf jab Chat window khuli ho"
+
+msgid "Open a chest next to me even when attac&ked"
+msgstr "&Attack ke dauran bhi paas wala chest kholein"
 
 msgid "Open another game &window"
 msgstr "Doosri game &window kholain"
@@ -8210,6 +8216,10 @@ msgid ""
 "attacked {secs} s ago - the fusion beast waits until {quiet} s without an attack"
 msgstr ""
 "{secs} s pehle hamla hua - fusion beast {quiet} s bina hamle ke guzarne tak intezar karta hai"
+
+msgid "attacked, but a chest is right here: opening it first"
+msgstr ""
+"attack ho raha hai magar chest bilkul paas hai: pehle usay khol rahe hain"
 
 msgid "attacking guards with the {key} key"
 msgstr "guards par {key} key se hamla"
