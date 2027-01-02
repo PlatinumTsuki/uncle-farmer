@@ -1001,6 +1001,7 @@ class DispelBook:
     ok = True
     dispel_try: tuple[float, int] | None = None
     no_dispel: int | None = None
+    dispel_unsent: int | None = None
 
     def self_dispel(self, x: dict[str, Any]) -> bool:
         return bool(x.get("dispel"))
@@ -1055,6 +1056,16 @@ def test_no_vitals_are_asked_for_with_the_mp_potions_off_and_nothing_to_dispel(
         clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
     assert vitals_requests(clock, monkeypatch, {"mp_use": False}, None) == []
     assert vitals_requests(clock, monkeypatch, {"mp_use": False, "use_dispel": False}, DispelBook()) == []
+
+
+def test_a_debuff_count_left_for_a_dispel_that_never_goes_is_not_waited_on() -> None:
+    h = H({"use_dispel": True})
+    book = DispelBook()
+    h.skillbook = book                                     # type: ignore[assignment]
+    assert h._dispel_vitals_due({"vitals": {"debuffs": 1}})
+    book.dispel_unsent = 1
+    assert not h._dispel_vitals_due({"vitals": {"debuffs": 1}})
+    assert h._dispel_vitals_due({"vitals": {"debuffs": 2}})
 
 
 def test_rest_until_under_rest_below_still_rests_up_to_the_mark(clock: Clock) -> None:

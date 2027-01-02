@@ -569,6 +569,9 @@ class HealthMixin(Parts):
             self.dead_noted = True
             self.deaths += 1
             self.last_death = self.clock.time()
+            forget = getattr(self.skillbook, "forget_dispels", None)
+            if forget is not None:
+                forget(died=True)       # (the debuffs go with us)
             # the XP loser dies on purpose: its own lines say how it goes, a death each time is no news
             self.log(_("died on {map} ({n} so far)", map=where, n=self.deaths),
                      speak=not getattr(self, "dying_on_purpose", False))
@@ -930,7 +933,7 @@ class HealthMixin(Parts):
             return True
         vitals: dict[str, Any] = me.get("vitals") or {}
         n = int(vitals.get("debuffs") or 0)
-        return n > 0 and n != sb.no_dispel
+        return n > 0 and n != sb.no_dispel and n != getattr(sb, "dispel_unsent", None)
 
     def _mp_refresh_due(self) -> bool:
         """True until a vitals or sheet reading newer than the last support cast arrives."""

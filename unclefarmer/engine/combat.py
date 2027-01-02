@@ -121,8 +121,7 @@ SOUND_PLACE = 1.0        # a sound played this far (tiles) or more from us is so
 SOUND_WINDOW = PENDING_CAST_WINDOW
 SOUND_GIVE_UP = SOUND_WINDOW + 2.0   # no look for a press's sound after this (one read a moment late still finds it)
 HEARD_WAIT = 0.4         # seconds waited after a silent press on a walk before its sound is read (it comes ~0.17 s after)
-DISPEL_MISSES = 3        # dispels in a row that never went before it is said, and the dispel left...
-DISPEL_QUIET = 300.0     # ... this long
+DISPEL_MISSES = 3        # dispels in a row that never went before it is said, and that debuff count left
 PAGE_NOTE = 10.0         # a skill whose page won't turn is noted in the field log at most this often
 # How far inside its base attack's range a class fights: at the very edge a monster stepping back
 # makes the cast "out of range". It was 2 tiles (a Hunter shot from 18 of its 20) and the player
@@ -489,6 +488,9 @@ class SkillBook:
         self.buff_tried: dict[str, float] = {}     # buff name -> last press, so one the game won't cast isn't spammed
         self.dispel_try: tuple[float, int] | None = None   # (press time, debuffs before) of the last dispel
         self.no_dispel: int | None = None    # a debuff count our dispel couldn't lower: not tried again at that count
+        # the dispels in a row that never went, and the debuff count left for that: tried again once it changes
+        self.dispel_misses = 0
+        self.dispel_unsent: int | None = None
         self.refused: dict[str, float] = {}  # skill name -> not offered again until (the game wouldn't cast it)
         # the last attack with a casting time we pressed, and the press of it that is over for good: a blow
         # or a step broke it (channel_broken, channel_left)
@@ -1297,6 +1299,15 @@ class SkillBook:
             self.pending.pop(name, None)
             self.pending_target.pop(name, None)
         self._close_wound(None)
+        self.forget_dispels()
+
+    def forget_dispels(self, died: bool = False) -> None:
+        """Another map, or a death: the dispels that never went are counted anew and the debuff count
+        left for them is tried again. A death takes the debuffs too, so what was learnt of them goes."""
+        self.dispel_try = None
+        self.dispel_misses, self.dispel_unsent = 0, None
+        if died:
+            self.no_dispel = None
 
     def _close_wound(self, mid: int | None) -> None:
         """A dead monster's wound (combos: after_crit) is gone with it: the game gives its id to the next
@@ -1817,9 +1828,10 @@ class SkillBook:
         """(key, name) of our dispel when the game says a debuff is on us (the own-HP key's answer
         carries how many), else None. The cheapest that is ready: Holy Light before Group Dispel,
         which costs ten times the mana and so goes only while Holy Light cools down or is on no
-        key. If a dispel that went didn't lower the count, that debuff isn't one ours removes
-        (poison, say): not again until the count changes. One that never went says nothing of the
-        debuff: after DISPEL_MISSES of those, said once and left DISPEL_QUIET seconds."""
+        key; none while our MP, as last read, can't pay for it. If a dispel that went didn't lower
+        the count, that debuff isn't one ours removes (poison, say): not again until the count
+        changes. One that never went says nothing of the debuff: after DISPEL_MISSES of those, said
+        once and that count is left too, until it changes."""
         if not self.b.p.get("use_dispel", True):
             return None
         v: dict[str, Any] = me.get("vitals") or {}
@@ -1827,12 +1839,16 @@ class SkillBook:
             return None
         n, read_at = v["debuffs"], now - v["age_ms"] / 1000.0
         if self.dispel_try and read_at > self.dispel_try[0] + 1.5:
-            self._judge_dispel(n, now)
+            self._judge_dispel(n)
+        if n != self.__dict__.get("dispel_unsent"):
+            self.dispel_unsent = None
         if n == 0:
-            self.no_dispel = None     # all gone: the next debuff gets a try
-        if n <= 0 or n == self.no_dispel or self.dispel_try or now < self.__dict__.get("dispel_off_until", 0.0):
+            self.no_dispel, self.dispel_misses = None, 0     # all gone: the next debuff gets a try
+        if n <= 0 or n in (self.no_dispel, self.dispel_unsent) or self.dispel_try:
             return None
-        cands = [x for x in self.support_skills() if self.self_dispel(x) and self.ready(x, now)]
+        magic: tuple[float, float] | None = getattr(self.b, "heal_magic", None)
+        cands = [x for x in self.support_skills() if self.self_dispel(x) and self.ready(x, now)
+                 and not (isinstance(magic, tuple) and magic_short(x, *magic))]
         if not cands:
             return None
         x = min(cands, key=lambda x: (x.get("mana_pct") or 99, x.get("cd") or 0))
@@ -1848,9 +1864,11 @@ class SkillBook:
         return self.confirm and (self.silent(name) or name in self.class_play.reported_dispels
                                  or name in self.__dict__.get("casts_seen", ()))
 
-    def _judge_dispel(self, n: int, now: float) -> None:
+    def _judge_dispel(self, n: int) -> None:
         """The debuffs after our last dispel (n of them now)."""
-        pressed_at, before = self.dispel_try or (now, n)
+        if self.dispel_try is None:
+            return
+        pressed_at, before = self.dispel_try
         self.dispel_try = None
         name: str = self.__dict__.get("dispel_name") or ""
         told = bool(name) and self._can_tell_a_cast(name)
@@ -1858,17 +1876,15 @@ class SkillBook:
         stayed = n >= before and n > 0
         if name:       # (went None: a dispel nothing reports, judged by the debuffs alone)
             self.note_press(name, "dispel", went=went if told else None, debuffs=(before, n))
-        if went:
+        if went or not stayed:        # (it went, or the debuff did by itself: no misses in a row)
             self.dispel_misses = 0
-            if stayed:
+            if went and stayed:
                 self.no_dispel = n
             return
-        if not stayed:
-            return                    # gone by itself meanwhile
         self.dispel_misses = self.__dict__.get("dispel_misses", 0) + 1
         if self.dispel_misses < DISPEL_MISSES:
             return
-        self.dispel_misses, self.dispel_off_until = 0, now + DISPEL_QUIET
+        self.dispel_misses, self.dispel_unsent = 0, n
         if not self.__dict__.get("dispel_told"):
             self.dispel_told = True
             self._say(_("{skill} doesn't go out: check its key and your mana", skill=name), speak=True)

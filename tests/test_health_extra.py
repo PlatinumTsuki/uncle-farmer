@@ -390,6 +390,23 @@ def test_handle_death_respawns_on_the_map(clock: Clock, monkeypatch: pytest.Monk
     assert h.chosen == [RESPAWN["map"]]
 
 
+def test_a_death_takes_what_was_held_against_the_dispel(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(health.atlas, "label", stand_in(health.atlas.label, lambda mid: "Field"))
+    h = H({"respawn": "map"})
+    h._dlg = {"open": 1, "top": {"rows": [[{"text": "Map Respawn"}]]}}
+    h._me = {"hp": 100}
+    forgotten: list[bool] = []
+
+    class Book:
+        def forget_dispels(self, died: bool = False) -> None:
+            forgotten.append(died)
+
+    h.skillbook = Book()                                   # type: ignore[assignment]
+    with pytest.raises(Respawned):
+        h.handle_death()
+    assert forgotten == [True]
+
+
 def test_handle_death_answers_the_confirmation(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(health.atlas, "label", stand_in(health.atlas.label, lambda mid: "Field"))
     h = H({"respawn": "map"})

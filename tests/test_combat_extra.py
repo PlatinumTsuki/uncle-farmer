@@ -535,19 +535,52 @@ def try_dispel(s: SkillBook, clock: Clock, n: int = 1) -> tuple[str, str] | None
     return got
 
 
-def test_a_dispel_that_never_goes_is_said_once_and_left_for_five_minutes(clock: Clock) -> None:
+def misses(s: SkillBook, clock: Clock, n: int = 1) -> None:
+    """Dispels of n debuffs that never go, until that count is left."""
+    for _n in range(combat.DISPEL_MISSES):
+        assert try_dispel(s, clock, n) is not None
+    assert try_dispel(s, clock, n) is None            # the third miss: left alone
+
+
+def said(s: SkillBook) -> list[str]:
+    return [line for line in as_kind(TB, s.b).lines if "doesn't go out" in line]
+
+
+def test_a_dispel_that_never_goes_is_said_once_and_leaves_that_count_alone(clock: Clock) -> None:
     s = dispelling()
-    for _n in range(combat.DISPEL_MISSES):
-        assert try_dispel(s, clock) is not None
-    assert try_dispel(s, clock) is None               # the third miss: left alone
+    misses(s, clock)
     assert s.no_dispel is None                        # nothing learnt about the debuff
-    assert [line for line in as_kind(TB, s.b).lines if "doesn't go out" in line] == [
-        "Holy Light doesn't go out: check its key and your mana"]
-    clock.advance(combat.DISPEL_QUIET)
-    for _n in range(combat.DISPEL_MISSES):
-        assert try_dispel(s, clock) is not None
+    assert said(s) == ["Holy Light doesn't go out: check its key and your mana"]
+    clock.advance(3600.0)
+    assert try_dispel(s, clock) is None               # the same debuffs, as long as they stay
+    misses(s, clock, 2)                               # a new one: tried at once
+    misses(s, clock, 1)                               # ... and that count again after the change
+    assert len(said(s)) == 1
+
+
+def test_after_every_debuff_is_gone_the_next_gets_its_dispel(clock: Clock) -> None:
+    s = dispelling()
+    misses(s, clock)
+    assert try_dispel(s, clock, 0) is None
+    assert try_dispel(s, clock) is not None
+
+
+def test_a_dispel_our_mp_cannot_pay_for_is_not_pressed_nor_counted(clock: Clock) -> None:
+    s = dispelling()
+    s.b.heal_magic = (50.0, 10000.0)                  # type: ignore[attr-defined]  (0.5% of it, 1% needed)
+    for _n in range(combat.DISPEL_MISSES + 1):
+        assert try_dispel(s, clock) is None
+    assert s.dispel_try is None and s.no_dispel is None and not said(s)
+    s.b.heal_magic = (500.0, 10000.0)                 # type: ignore[attr-defined]  (a potion later)
+    assert try_dispel(s, clock) is not None
+
+
+def test_group_dispel_waits_for_the_mp_it_costs(clock: Clock) -> None:
+    s = dispelling("Priest", "Group Dispel")
+    s.b.heal_magic = (500.0, 10000.0)                 # type: ignore[attr-defined]  (10% needed)
     assert try_dispel(s, clock) is None
-    assert sum("doesn't go out" in line for line in as_kind(TB, s.b).lines) == 1          # said once
+    s.b.heal_magic = (1000.0, 10000.0)                # type: ignore[attr-defined]
+    assert try_dispel(s, clock) is not None
 
 
 def test_a_dispel_that_went_and_did_nothing_is_not_tried_again(clock: Clock) -> None:
@@ -558,14 +591,40 @@ def test_a_dispel_that_went_and_did_nothing_is_not_tried_again(clock: Clock) -> 
     assert not as_kind(TB, s.b).lines
 
 
-def test_a_dispel_whose_debuff_went_by_itself_is_no_miss(clock: Clock) -> None:
+@pytest.mark.parametrize("left", [1, 0])
+def test_debuffs_gone_by_themselves_end_the_misses_in_a_row(clock: Clock, left: int) -> None:
     s = dispelling()
-    for _n in range(combat.DISPEL_MISSES + 1):
+    for _n in range(combat.DISPEL_MISSES):
         assert try_dispel(s, clock, 2) is not None
-        s.dispel_now({"vitals": {"debuffs": 1, "age_ms": 0}}, clock.now)     # one gone meanwhile
-        s.dispel_try = None
-        clock.advance(20.0)
-    assert not as_kind(TB, s.b).lines
+    try_dispel(s, clock, left)                        # gone meanwhile, by themselves
+    assert s.dispel_misses == 0
+    for _n in range(combat.DISPEL_MISSES - 1):
+        assert try_dispel(s, clock, 3) is not None
+    assert not said(s)
+
+
+def test_a_reading_with_no_debuff_ends_the_misses_with_no_dispel_waiting(clock: Clock) -> None:
+    s = dispelling()
+    s.dispel_misses = combat.DISPEL_MISSES - 1
+    assert try_dispel(s, clock, 0) is None and s.dispel_misses == 0
+
+
+def test_another_map_counts_the_misses_anew_and_keeps_what_a_cast_taught(clock: Clock) -> None:
+    s = dispelling()
+    misses(s, clock)
+    s.forget_the_map()
+    assert try_dispel(s, clock) is not None           # the count left for the misses is tried again
+    s.no_dispel, s.dispel_misses = 1, 2
+    s.forget_the_map()
+    assert s.no_dispel == 1 and s.dispel_misses == 0 and s.dispel_try is None
+
+
+def test_a_death_forgets_all_that_was_held_against_a_dispel(clock: Clock) -> None:
+    s = dispelling()
+    misses(s, clock)
+    s.no_dispel, s.dispel_try = 2, (clock.now, 2)
+    s.forget_dispels(died=True)
+    assert (s.no_dispel, s.dispel_try, s.dispel_unsent, s.dispel_misses) == (None, None, None, 0)
 
 
 def test_a_dispel_whose_page_would_not_turn_is_judged_by_nothing(clock: Clock) -> None:

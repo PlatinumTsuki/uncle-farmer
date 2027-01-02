@@ -33,7 +33,7 @@
 
 **A dispel that never goes out is said** (untested in game)
 
-- The bot took a dispel that never went out (a wrong key, not enough MP) for a debuff that dispels can't remove, and left it. It now learns that only from a dispel the game reports cast; after three that never went, it says so once and leaves the dispel for five minutes.
+- The bot took a dispel that never went out for a debuff that dispels can't remove, and left it. It now learns that only from a dispel the game reports cast; after three that never went (a wrong key, say), it says so once and leaves those debuffs until their number changes. No dispel is pressed while your MP can't pay for it.
 
 **An Elf without Blazing Combo can channel** (untested in game)
 

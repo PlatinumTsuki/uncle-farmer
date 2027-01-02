@@ -1057,7 +1057,7 @@ If your class has a skill that can remove debuffs, such as Soul Purify, Holy Lig
 
 Some debuffs cannot be removed by these skills. Poison is one example. The bot leaves those effects alone until something changes.
 
-If the game shows that the dispel never went out three times in a row (a wrong key, or not enough MP), the bot says once that it doesn't go out, and leaves it alone for five minutes. It can tell only for a dispel the game reports: a Priest's, a Sorceress's, an Elf's, and any other once it has been seen cast.
+The bot presses no dispel while your MP can't pay for it. If the game shows that the dispel never went out three times in a row (a wrong key, say), the bot says once that it doesn't go out, and leaves those debuffs alone until their number changes. It can tell only for a dispel the game reports: a Priest's, a Sorceress's, an Elf's, and any other once it has been seen cast.
 
 **A hit while a skill is being cast**
 
