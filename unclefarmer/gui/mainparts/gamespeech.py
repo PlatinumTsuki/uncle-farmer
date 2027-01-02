@@ -305,7 +305,7 @@ class GameSpeechMixin(FrameParts):
                         if want:
                             wx.CallAfter(self.say, _("{name}: restart this game so that its speech no longer cuts "
                                                      "off NVDA.", name=settings.profile_name(who)
-                                                     or _("game {pid}", pid=pid)), event=True)
+                                                     or _("game {pid}", pid=pid)))
                         answer = state          # nothing more to ask of it
                     else:
                         answer = a.send("speech cut " + state)
