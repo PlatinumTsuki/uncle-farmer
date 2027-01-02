@@ -11,6 +11,7 @@ import pytest
 
 wx = pytest.importorskip("wx")
 
+from unclefarmer import i18n  # noqa: E402
 from unclefarmer.gui import scripts as gui_scripts  # noqa: E402
 
 SCRIPT = "# go\U0001F600 farm\ntravel 5121\nFarm minutes=5\n\nsay done farming\n"
@@ -134,6 +135,25 @@ def test_the_text_changed_between_two_f3_and_not_found(editor: Any, said: list[s
     box.answer = "nothing"
     editor.on_find(None)
     assert box.asked == ["", "done"] and said[-1] == "box: nothing not found"       # the last one is offered
+
+
+@pytest.mark.parametrize("code", ["en", "es", "fr", "pt_BR", "tr", "ur"])
+def test_no_button_of_the_editor_is_squeezed_or_cut(frame: Any, code: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(i18n, "_translation", i18n._translation)      # put back after
+    i18n.load(code)
+    d = gui_scripts.ScriptDialog(frame, "")
+    try:
+        d.Layout()
+        inside = d.GetClientSize()
+        buttons = [w for w in d.GetChildren() if isinstance(w, wx.Button)]
+        assert len(buttons) == 7
+        for b in buttons:
+            rect, best = b.GetRect(), b.GetBestSize()
+            assert rect.width >= best.width and rect.height >= best.height, (code, b.GetLabel(), rect, best)
+            assert rect.right < inside.width and rect.bottom < inside.height, (code, b.GetLabel(), rect, inside)
+        assert d.text.GetSize().height > inside.height // 2          # the row leaves the text its room
+    finally:
+        d.Destroy()
 
 
 def test_altgr_f_is_left_to_the_text(editor: Any, monkeypatch: pytest.MonkeyPatch) -> None:

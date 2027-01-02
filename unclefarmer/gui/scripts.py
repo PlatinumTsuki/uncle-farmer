@@ -105,7 +105,8 @@ class ScriptDialog(Dialog):
         else:
             self.text.SetValue(EXAMPLE)
 
-        row = wx.BoxSizer(wx.HORIZONTAL)
+        # (wrapping: the longer words of some languages don't fit one line, and a button squeezed out is lost)
+        row = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
         specs: list[tuple[str, Handler]] = [
             (_("&Check (F5)"), self.on_check), (opens(_("&Insert command")), self.on_insert),
             (opens(_("&Find (Ctrl+F)")), self.on_find), (_("Command &list (F1)"), self.on_help),
@@ -115,8 +116,8 @@ class ScriptDialog(Dialog):
         for label, handler in specs:
             b = wx.Button(self, label=label)
             b.Bind(wx.EVT_BUTTON, handler)
-            row.Add(b, 0, wx.RIGHT, CONTROL_GAP)
-        root.Add(row, 0, wx.TOP, SECTION_GAP)
+            row.Add(b, 0, wx.RIGHT | wx.BOTTOM, CONTROL_GAP)
+        root.Add(row, 0, wx.EXPAND | wx.TOP, SECTION_GAP)
         outer = wx.BoxSizer(wx.VERTICAL)
         outer.Add(root, 1, wx.EXPAND | wx.ALL, MARGIN)
         self.SetSizer(outer)
