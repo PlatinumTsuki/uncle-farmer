@@ -135,7 +135,7 @@ def test_ignition_does_not_precede_nonchannel_after_failed_page_switch(
     sb.combos.built = AT
     pyro, fireball, ignition = sb.skill("Pyroblast"), sb.skill("Fireball"), sb.skill("Ignition")
     assert pyro is not None and fireball is not None and ignition is not None
-    sb.flip_to = lambda want: False
+    sb.flip_to = lambda want, pause=None: False
     # A channel was planned, but the page cannot be reached: the actual fallback is Fireball.
     fallback = dict(fireball, page=0, role=pyro.get("role"))
     picked = sb._press_pick(dict(pyro, page=1), [fallback], 0, clock.now, lambda s: True,

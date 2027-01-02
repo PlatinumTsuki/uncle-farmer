@@ -234,7 +234,7 @@ class Answering(Bot):
         self.a.speak(self.answer)
         return {}
 
-    def talk(self, name: str, at: Any = None, stand: Any = None) -> bool:
+    def talk(self, npc: str, cell: Any = None) -> bool:
         self.a.speak(self.answer)
         return True
 

@@ -147,7 +147,7 @@ def test_a_page_that_wont_turn_back_is_said(clock: Clock) -> None:
 
 
 def test_nothing_is_said_when_the_page_never_turned(clock: Clock) -> None:
-    game, bot = setup(clock, by_slot=False, turns=False)
+    bot = setup(clock, by_slot=False, turns=False)[1]
     with pytest.raises(Stopped):
         runner_less(bot, "key page2+j")
     assert not any("may still be up" in line for line in bot.lines)
