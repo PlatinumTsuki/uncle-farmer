@@ -186,7 +186,7 @@ def test_keyboard_context_menu_has_reply_and_filter_actions(window: Any, monkeyp
     evt = wx.ContextMenuEvent(wx.EVT_CONTEXT_MENU.typeId)
     evt.SetPosition(wx.DefaultPosition)
     frame.message_menu(evt, False)
-    assert labels == ["Reply", "Private message to this player", "Add to filter list"]
+    assert labels == ["Reply", "Private message to this player", "Add to filter list", "Read in a text box", "Copy"]
 
 
 def test_filter_manager_shows_reasons_and_restores_all_matches(window: Any) -> None:

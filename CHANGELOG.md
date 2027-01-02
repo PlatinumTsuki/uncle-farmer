@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-**Reply to the last private message** (untested in game)
+**Reply to the last private message, and read or copy a chat line** (untested in game)
 
 - A new command, **Messages, Reply to the last private message** (Ctrl+Shift+Y, also in the Chat window): the chat of the game that received it opens on its sender, ready to type; what was already typed stays.
+- In the Chat window, a line's menu has **Read in a text box** and **Copy** (Ctrl+C).
 
 **Alerts when you aren't watching** (untested in game)
 

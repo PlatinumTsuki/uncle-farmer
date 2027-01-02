@@ -1,5 +1,5 @@
 """Messages, Reply to the last private message: the conversation with whoever wrote last, in the Chat window of
-the game that got it."""
+the game that got it. And a chat line read in a text box or copied."""
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -143,3 +143,104 @@ def test_the_entry_is_never_greyed() -> None:
     states = action_menu_states(available=False, running=False, any_running=False, has_items=False,
                                 has_messengers=False, selected=None)
     assert states["messages_reply_last"]
+
+
+# ---------------------------------------------------------------- reading and copying a line
+@pytest.fixture
+def copied(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    got: list[str] = []
+
+    def copy(text: str) -> bool:
+        got.append(text)
+        return True
+    monkeypatch.setattr(gui, "copy_text", copy)
+    monkeypatch.setattr(gui.speech, "speak", returning(None))
+    return got
+
+
+def ctrl_c(monkeypatch: pytest.MonkeyPatch, frame: gui.ChatFrame, focus: wx.Window, alt: bool = False) -> wx.KeyEvent:
+    monkeypatch.setattr(wx.Window, "FindFocus", returning(focus))
+    event = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+    event.SetKeyCode(ord("C"))
+    event.SetControlDown(True)
+    event.SetAltDown(alt)
+    frame.on_key(event)
+    return event
+
+
+def channel_window(host: Any, channel: str) -> tuple[gui.ChatFrame, chat.Feed]:
+    host.open_chat(1)
+    frame = host.chat_windows[1]
+    frame.channel.SetSelection(frame.ch_keys.index(channel))
+    return frame, host.chats[1]
+
+
+def test_a_line_as_a_whole_has_place_name_words_and_time_even_with_times_off(host: Any) -> None:
+    host.s["chat_time"] = False
+    host.open_chat(1)
+    frame = host.chat_windows[1]
+    said = {"when": 0.0, "channel": chat.PRIVATE, "name": "Bob", "text": "hi there", "mine": False}
+    sent = {"when": 0.0, "channel": chat.PRIVATE, "name": "", "to": "Bob", "text": "yes", "mine": True}
+    notice = {"when": 0.0, "channel": chat.NOTICE, "name": "", "text": "Someone found a chest", "mine": False}
+    at = gui.stamp(0.0, "24")
+    assert frame.whole_line(said) == "Private messages, Bob: hi there, " + at
+    assert frame.whole_line(sent) == "Private messages, to Bob: yes, " + at
+    assert frame.whole_line(notice) == "Notice: Someone found a chest, " + at
+
+
+def test_read_in_a_text_box_shows_the_line_chosen(host: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, feed = channel_window(host, chat.NOTICE)
+    shown: list[tuple[str, str]] = []
+
+    def show(_parent: wx.Window, title: str, text: str) -> None:
+        shown.append((title, text))
+    monkeypatch.setattr(gui, "show_text", show)
+    feed.add(chat.NOTICE, "", "Someone found a chest")
+    frame.show_channel()
+    items: dict[str, tuple[bool, int]] = {}
+
+    def popup(menu: wx.Menu) -> bool:
+        items.update((i.GetItemLabelText(), (i.IsEnabled(), i.GetId())) for i in menu.GetMenuItems())
+        menu.ProcessEvent(wx.CommandEvent(wx.wxEVT_MENU, items["Read in a text box"][1]))
+        return True
+    monkeypatch.setattr(frame.ch_list, "PopupMenu", popup)
+    evt = wx.ContextMenuEvent(wx.EVT_CONTEXT_MENU.typeId)
+    evt.SetPosition(wx.DefaultPosition)
+    frame.message_menu(evt, False)
+    assert not items["Reply"][0] and items["Read in a text box"][0] and items["Copy"][0]
+    assert shown == [("Message", frame.whole_line(frame.ch_lines[-1]))]
+
+
+def test_ctrl_c_copies_the_message_of_either_list(host: Any, copied: list[str],
+                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, feed = channel_window(host, "4")
+    feed.add("4", "Bob", "team line")
+    frame.show_channel()
+    ctrl_c(monkeypatch, frame, frame.ch_list)
+    private(host, 1, "Carol", "a secret", 10.0)
+    frame.nb.SetSelection(1)
+    frame.refresh_people()
+    ctrl_c(monkeypatch, frame, frame.pm_list)
+    assert copied == [frame.whole_line(frame.ch_lines[-1]), frame.whole_line(frame.pm_lines[-1])]
+    assert copied[0].startswith("Team, Bob: team line, ")
+
+
+def test_ctrl_c_elsewhere_or_with_no_message_is_left_alone(host: Any, copied: list[str],
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, feed = channel_window(host, "4")
+    frame.show_channel()
+    ctrl_c(monkeypatch, frame, frame.ch_list)                  # an empty list
+    feed.add("4", "Bob", "team line")
+    frame.show_channel()
+    assert ctrl_c(monkeypatch, frame, frame.ch_text).GetSkipped()       # the Message box copies its own text
+    ctrl_c(monkeypatch, frame, frame.ch_list, alt=True)                 # AltGr types a character
+    assert copied == [] and host.said == []
+
+
+def test_a_clipboard_that_would_not_open_is_said(host: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, feed = channel_window(host, "4")
+    feed.add("4", "Bob", "team line")
+    frame.show_channel()
+    monkeypatch.setattr(gui, "copy_text", returning(False))
+    ctrl_c(monkeypatch, frame, frame.ch_list)
+    assert host.said == ["The clipboard couldn't be opened."]

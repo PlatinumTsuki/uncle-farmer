@@ -3211,6 +3211,12 @@ there stays. Messages hidden by your chat filters and games that have closed don
 already given Ctrl+Shift+Y to something else, your choice stays and this command has no key until
 you give it one.
 
+### Reading and copying a line
+
+In either Messages list, the context menu (the Applications key or Shift+F10) has **Read in a text
+box**, which puts the line (where it was said, who said it, the words and the time) in a box you can
+go through letter by letter, and **Copy** (**Ctrl+C**), which copies the same to the clipboard.
+
 To send a private message, type it into the message field and press **Enter**.
 
 **Starting a new conversation**

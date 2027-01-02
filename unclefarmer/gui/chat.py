@@ -5,9 +5,10 @@ international room and each private channel the player is in - where a line type
 room - and the game's Notices) and Private chats (one conversation per person, only the people
 this character has talked with). Ctrl+Tab moves between the tabs, Ctrl+1 ..
 Ctrl+9 between the channels. Enter on a voice message plays it; Enter on a written line, or
-"Private message to this player" in its menu, opens the conversation with its player. A voice
-message goes where it was going when its recording began, whatever tab is shown since. Everything
-lives in memory only (chat.py) and is gone when Uncle Farmer closes.
+"Private message to this player" in its menu, opens the conversation with its player. A line can
+be read in a text box (its menu) and copied (its menu, Ctrl+C). A voice message goes where it was
+going when its recording began, whatever tab is shown since. Everything lives in memory only
+(chat.py) and is gone when Uncle Farmer closes.
 """
 
 from __future__ import annotations
@@ -19,10 +20,11 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import wx
 
-from .. import chat, chat_filters, nearby, settings, tones
+from .. import chat, chat_filters, nearby, settings, speech, tones
 from ..i18n import N_, _
 from .common import (
-    CONTROL_GAP, Dialog, Handler, MARGIN, buttons, labeled, literal, ok_cancel, opens, page, save_file, tabs)
+    CONTROL_GAP, Dialog, Handler, MARGIN, buttons, copy_text, labeled, literal, ok_cancel, opens, page, save_file,
+    show_text, tabs)
 from .chat_filters import FilterManager
 
 if TYPE_CHECKING:
@@ -237,9 +239,35 @@ class ChatFrame(wx.Frame):
             hide = menu.Append(wx.ID_ANY, _("Add to &filter list"))
             hide.Enable(bool(line["text"].strip()))
             menu.Bind(wx.EVT_MENU, lambda e: self.filter_message(line), hide)
+            read = menu.Append(wx.ID_ANY, _("Read in a &text box"))
+            menu.Bind(wx.EVT_MENU, lambda e: self.read_line(line), read)
+            copy = menu.Append(wx.ID_ANY, _("&Copy") + "\tCtrl+C")
+            menu.Bind(wx.EVT_MENU, lambda e: self.copy_line(line), copy)
             control.PopupMenu(menu)
         finally:
             menu.Destroy()
+
+    def whole_line(self, line: chat.Line) -> str:
+        """A line as a whole, for the text box and the clipboard: where it was said, who, the words and the
+        time (in the player's clock, given even when the lists leave the times out)."""
+        return line_text(line, clock=clock_of(dict(self.s, chat_time=True)))
+
+    def read_line(self, line: chat.Line) -> None:
+        """"Read in a text box": the line, to go through word by word. A message coming meanwhile
+        doesn't change what is in the box."""
+        show_text(self, _("Message"), self.whole_line(line))
+
+    def copy_line(self, line: chat.Line) -> None:
+        if copy_text(self.whole_line(line)):
+            speech.speak(_("Copied"))
+        else:
+            self.host.say(_("The clipboard couldn't be opened."))
+
+    def selected_line(self) -> chat.Line | None:
+        """The line selected in this tab's Messages list, or None."""
+        lst, lines = (self.pm_list, self.pm_lines) if self.on_private() else (self.ch_list, self.ch_lines)
+        i = lst.GetSelection()
+        return lines[i] if 0 <= i < len(lines) else None
 
     def begin_reply(self, private: bool, line: chat.Line) -> None:
         if not line.get("name") or line["channel"] == chat.NOTICE:
@@ -310,9 +338,7 @@ class ChatFrame(wx.Frame):
         """Enter (or a double click) on a line: a voice message is played (a list box turns only a
         double click into an activation, so Enter did nothing of its own and only Alt+Y played it), a
         written one opens a private message to its player."""
-        lst, lines = (self.pm_list, self.pm_lines) if self.on_private() else (self.ch_list, self.ch_lines)
-        i = lst.GetSelection()
-        line = lines[i] if 0 <= i < len(lines) else None
+        line = self.selected_line()
         if line is None or line.get("voice"):
             self.play()             # (with no line: it says to pick a voice message)
         else:
@@ -727,9 +753,7 @@ class ChatFrame(wx.Frame):
 
     def play(self) -> None:
         """Plays the voice message selected in this tab's Messages list."""
-        lst, lines = (self.pm_list, self.pm_lines) if self.on_private() else (self.ch_list, self.ch_lines)
-        i = lst.GetSelection()
-        line = lines[i] if 0 <= i < len(lines) else None
+        line = self.selected_line()
         if not line or not line.get("voice"):
             self.host.say(_("Pick a voice message in Messages first."))
             return
@@ -753,6 +777,13 @@ class ChatFrame(wx.Frame):
             return
         if code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and wx.Window.FindFocus() in (self.ch_list, self.pm_list):
             self.enter_line()
+            return
+        # Ctrl+C on a message (not in the Message boxes, which copy their own text; not AltGr, which types)
+        if (code == ord("C") and evt.ControlDown() and not evt.AltDown()
+                and wx.Window.FindFocus() in (self.ch_list, self.pm_list)):
+            line = self.selected_line()
+            if line is not None:
+                self.copy_line(line)
             return
         if evt.ControlDown() and not evt.AltDown() and ord("1") <= code <= ord("9"):
             i = code - ord("1")
