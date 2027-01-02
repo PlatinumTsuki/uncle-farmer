@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Reply to the last private message** (untested in game)
+
+- A new command, **Messages, Reply to the last private message** (Ctrl+Shift+Y, also in the Chat window): the chat of the game that received it opens on its sender, ready to type; what was already typed stays.
+
 **Alerts when you aren't watching** (untested in game)
 
 - A new **Alerts** page in File, Settings, all off by default. **Remind me that a run is paused** plays a sound and says so every few minutes while you leave a run paused. **Play an alarm sound** and **Show a Windows notification** tell of a run that ends on an error, a lost game or a stop nobody asked for, and of a scheduled run missed, skipped or not started.

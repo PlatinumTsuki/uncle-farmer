@@ -3203,6 +3203,14 @@ It has two lists:
 - **People:** Shows players you've chatted with, with the most recent conversations first. Unread message counts are also shown.
 - **Messages:** Shows the conversation between you and the selected player, including messages you've typed directly in the game.
 
+**Reply to the last private message.** **Messages → Reply to the last private message**
+(**Ctrl+Shift+Y**, also in the Chat window; change it in **File, Keyboard shortcuts**, where it can
+be set to work from anywhere) opens the Chat window of the game that received the latest private
+message, on the player who sent it, with the cursor in the Message box. What you had already typed
+there stays. Messages hidden by your chat filters and games that have closed don't count. If you had
+already given Ctrl+Shift+Y to something else, your choice stays and this command has no key until
+you give it one.
+
 To send a private message, type it into the message field and press **Enter**.
 
 **Starting a new conversation**

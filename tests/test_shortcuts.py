@@ -24,6 +24,7 @@ OLD = {"run_toggle": "Pause", "run_speak_front": "Shift+Pause", "run_start": "F5
        "tools_craftgear": "Ctrl+Shift+Q",                                    # Craft equipment, added 2026-12-01
        "character_settings": "Ctrl+P", "character_bag": "Ctrl+B",
        "messages_private": "Ctrl+Shift+M", "messages_chat": "Ctrl+T", "plans_new": "Ctrl+N",
+       "messages_reply_last": "Ctrl+Shift+Y",                              # Reply to the last private message, new
        "plans_new_script": "Ctrl+Shift+N", "plans_edit": "Ctrl+E", "plans_duplicate": "Ctrl+D",
        "view_bot": "Ctrl+1", "view_plans": "Ctrl+2", "view_log": "Ctrl+3", "help_quick": "F1"}
 

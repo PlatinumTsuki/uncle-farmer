@@ -410,6 +410,8 @@ class KeysMixin(FrameParts):
             for entry, base in copies:
                 entry.SetItemLabel(menu_label(self, action_id, base))
         install_accelerators(self)
+        for window in getattr(self, "chat_windows", {}).values():
+            window.set_reply_key()
         self.register_hotkeys()
 
     def open_shortcuts(self) -> None:

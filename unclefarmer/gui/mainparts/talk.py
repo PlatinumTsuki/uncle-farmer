@@ -9,7 +9,7 @@ from typing import Any, TypeVar, TypeVarTuple
 
 import wx
 
-from ... import applog, chat, messages, settings, speech, tones, trust
+from ... import applog, chat, chat_filters, messages, settings, speech, tones, trust
 from ...errors import carry_on
 from ...i18n import _
 from ..chat import ChatFrame, line_text
@@ -276,8 +276,10 @@ class TalkMixin(FrameParts):
         if w:
             w.names_learnt()
 
-    def open_chat(self) -> None:
-        pid = self.selected_pid()
+    def open_chat(self, pid: int | None = None) -> None:
+        """The Chat window of game pid, or of the selected game."""
+        if pid is None:
+            pid = self.selected_pid()
         if pid is None:
             error(self, _("No game found. Start Mist World first."))
             return
@@ -286,8 +288,39 @@ class TalkMixin(FrameParts):
             key = self.character(pid)
             w = ChatFrame(self, pid, settings.profile_display(key) if key else None)
             self.chat_windows[pid] = w
+        if w.IsIconized():
+            w.Iconize(False)
         w.Show()
         w.Raise()
+
+    def last_private(self) -> tuple[int, chat.Line] | None:
+        """(game, line) of the latest private message any of our games received, or None. Not what we
+        sent, not what the chat filters hide (the conversation would not show it), and only from games
+        still running."""
+        rules = chat_filters.load(self.s)
+        live = {g[0] for g in self.games}
+        found: tuple[int, chat.Line] | None = None
+        for pid, feed in list(self.chats.items()):
+            if pid not in live:
+                continue
+            for line in reversed(feed.buffer(chat.PRIVATE)):
+                if not line.get("mine") and not chat_filters.matching(rules, line["text"]):
+                    if found is None or line["when"] > found[1]["when"]:
+                        found = pid, line
+                    break
+        return found
+
+    def reply_last(self) -> None:
+        """Messages, Reply to the last private message: that game's Chat window, on the conversation with
+        the player who wrote, ready to type into. What was already typed there stays."""
+        found = self.last_private()
+        if found is None:
+            self.say(_("No private message yet."))
+            return
+        pid, line = found
+        self.open_chat(pid)
+        # (the conversation's key is made now: the server may have been learnt since the line came)
+        self.chat_windows[pid].open_conversation(chat.Feed.peer_key(line))
 
     def edit_messages(self) -> None:
         from ..messages import MessagesDialog

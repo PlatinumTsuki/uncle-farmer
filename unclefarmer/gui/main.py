@@ -72,7 +72,7 @@ def action_menu_states(*, available: bool, running: bool, any_running: bool, has
         "run_disabled": True, "run_results": True, "run_speak_results": True,
         "game_mute": available, "game_unmute": available, "game_mute_all": True, "game_unmute_all": True,
         "game_open": True, "game_force_close": available and not closing,
-        "messages_private": True, "messages_chat": available,
+        "messages_private": True, "messages_chat": available, "messages_reply_last": True,
         "messages_reset": has_messengers, "character_settings": available, "character_bag": available,
         "character_scan": available and not running, "character_other": True,
         "character_export": True, "character_import": True,
@@ -375,6 +375,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                          command("game_open", lambda e: self.open_client())])
         messages_menu = menu(_("&Messages"), [command("messages_private", lambda e: self.edit_messages()),
                          command("messages_chat", lambda e: self.open_chat()),
+                         command("messages_reply_last", lambda e: self.reply_last()),
                          command("messages_reset", lambda e: self.forget_answered())])
         self.action_menus = {"run": run_menu, "game": game_menu, "messages": messages_menu,
                              "character": character, "tools": tools_menu}
@@ -900,6 +901,7 @@ used up or taken out of the storehouse aren't counted). Shift+Pause speaks a sho
 anywhere.
 
 8. PRIVATE MESSAGES
+Messages, Reply to the last private message (Ctrl+Shift+Y) opens the Chat window on whoever wrote last.
 Messages, Private messages (Ctrl+Shift+M). Strangers get a few of your reply lines, then a goodbye and
 silence. Trusted players can send commands; send "help" to the character to get the list.
 

@@ -120,6 +120,7 @@ ACTIONS: tuple[Action, ...] = (
     # the Messages menu
     Action("messages_private", M, N_("&Private messages"), "Ctrl+Shift+M"),
     Action("messages_chat", M, N_("C&hat"), "Ctrl+T"),
+    Action("messages_reply_last", M, N_("Reply to the &last private message"), "Ctrl+Shift+Y"),
     Action("messages_reset", M, N_("Let everyone get replies &again"), quiet=True),
     # the Plans tab
     Action("plans_new", P, N_("&New plan"), "Ctrl+N"),

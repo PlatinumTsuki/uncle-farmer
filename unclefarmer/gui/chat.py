@@ -118,6 +118,9 @@ class ChatFrame(wx.Frame):
         self.recording = False         # a voice message is being recorded (the game's microphone)
         self.record_to: tuple[VoiceTarget, str] | None = None     # where it goes, and that chat's server
         self.record_buttons: list[wx.Button] = []
+        self.reply_command = wx.Window.NewControlId()
+        self.Bind(wx.EVT_MENU, lambda e: self.host.reply_last(), id=self.reply_command)
+        self.set_reply_key()
 
         root = wx.BoxSizer(wx.VERTICAL)
         self.nb = tabs(self)
@@ -186,6 +189,18 @@ class ChatFrame(wx.Frame):
                 self.record_buttons.append(b)
         box.Add(row, 0, wx.TOP, 10)
         buttons(panel, box, (opens(_("&Chat filters")), lambda e: self.manage_filters()))
+
+    def set_reply_key(self) -> None:
+        """The player's key for "Reply to the last private message" works here too (the main window's keys
+        do not reach this window): a private message is often heard while it is up, maybe another game's."""
+        table = getattr(self.host, "shortcut_table", None)
+        keys = table["messages_reply_last"].keys if table else ""
+        entries: list[wx.AcceleratorEntry] = []
+        entry = wx.AcceleratorEntry()
+        if keys and entry.FromString(keys):
+            entry.Set(entry.GetFlags(), entry.GetKeyCode(), self.reply_command)
+            entries.append(entry)
+        self.SetAcceleratorTable(wx.AcceleratorTable(entries))
 
     def reply_bar(self, panel: wx.Window, box: wx.Sizer, private: bool) -> None:
         row = wx.BoxSizer(wx.HORIZONTAL)
