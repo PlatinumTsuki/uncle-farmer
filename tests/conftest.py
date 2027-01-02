@@ -210,6 +210,14 @@ def silent(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_connectivity_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test's words depend on whether this computer has internet: Windows is not asked (netstate.down
+    says it can't tell). A test of that puts its own answer in place."""
+    from unclefarmer import netstate
+    monkeypatch.setattr(netstate, "_level", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def no_message_boxes(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test opens a Windows message box: the update code shows one where nothing else can speak
     (a copier whose rollback failed, the app that finds an update it cannot recover). A test of those

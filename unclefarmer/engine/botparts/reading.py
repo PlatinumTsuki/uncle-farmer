@@ -418,12 +418,14 @@ class ReadingMixin(Parts):
             return self.RECONNECT_RETRY
         if away is None:
             away = self.__dict__["outage"] = restarts.Outage(now)
-            self.log(_("the server is restarting, as announced: waiting for it to come back")
+            away.say(self.log, _("the server is restarting, as announced: waiting for it to come back")
                      if restarts.expected(as_bot(self)) else
-                     _("the server doesn't answer: waiting for it to come back"), speak=True)
+                     _("the server doesn't answer: waiting for it to come back"))
             tally = getattr(self, "tally", None)
             if tally is not None:
                 tally.pause(None)
+        else:
+            away.say(self.log)        # (the internet gone, or back, while the wait goes on)
         if self.daily_stop_at and now >= self.daily_stop_at and now - away.since >= self.RECONNECT_FOR:
             # (a moment's cut on the way home, after the stop, is got over as any other)
             raise GameLost(_("the server didn't come back, and the day's farming is over"), connection=True,
@@ -456,8 +458,7 @@ class ReadingMixin(Parts):
         tally = getattr(self, "tally", None)
         if tally is not None:
             tally.resume(None)
-        self.log(_("the server is back after {n} minutes: going on",
-                   n=max(1, round((self.clock.time() - away.since) / 60))), speak=True)
+        self.log(away.back_words(max(1, round((self.clock.time() - away.since) / 60))), speak=True)
 
     def _read(self, line: str, good: Callable[[dict[str, Any]], object]) -> dict[str, Any]:
         began = self.clock.time()

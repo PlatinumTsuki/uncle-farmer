@@ -308,7 +308,9 @@ def _server_away(bot: Bot, away: restarts.Outage | None, now: float) -> tuple[re
     again; False once it lasted too long). Stopped when Stop ends the wait meanwhile."""
     if away is None:
         away = restarts.Outage(now)
-        bot.log(_("the server doesn't answer: waiting for it to come back"), speak=True)
+        away.say(bot.log, _("the server doesn't answer: waiting for it to come back"))
+    else:
+        away.say(bot.log)
     if away.over(now):
         return away, False
     if restarts.sit(away.gap(now), lambda s: bot.clock.wait(bot.stop_event, s), bot.a):
@@ -334,6 +336,8 @@ def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
             continue
         bot.__dict__["other_account"] = False
         if why is None:
+            if away is not None and away.no_internet:       # (said down, and not said back since)
+                bot.log(away.back_words(max(1, round((bot.clock.time() - away.since) / 60))), speak=True)
             return
         if bot.stop_event.is_set():           # (stopped while logging in: no failed try to say)
             raise _stopped_logging_in(why)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**A lost internet connection is said as such**
+
+- While waiting for a server that doesn't answer, the bot asks Windows whether the computer has internet, and says "the internet connection is down" instead, and when it is back. Nothing is sent anywhere, and the waits and tries are the same.
+
 **Why each run stopped, in the Results**
 
 - The report of a run now has a line **Stopped:** with the reason, as it was said when the run ended. It is kept with the results, so the Results window shows it for past runs too; several runs added up have none.

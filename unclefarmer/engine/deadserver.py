@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .. import settings
+from .. import netstate, settings
 from ..i18n import _
 from . import logout, restarts
 from .botparts.base import GameBroken, GameLost, Stopped, WrongCharacter
@@ -142,7 +142,8 @@ def _leave(b: Bot, st: Watch, silent: float) -> bool:
         return False                # the connection closed by now: what _read waits for
     heard = restarts.quiet(b)
     sending = heard is not None and heard < SILENT
-    b.log(_("the server has answered nothing for {n} seconds: logging out of the dead game", n=round(silent)))
+    b.log(_("the internet connection is down: logging out of the game") if netstate.down() else
+          _("the server has answered nothing for {n} seconds: logging out of the dead game", n=round(silent)))
     b.let_go()
     st.leaving = True
     try:

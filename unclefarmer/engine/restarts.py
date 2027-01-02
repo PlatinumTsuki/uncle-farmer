@@ -32,7 +32,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, TYPE_CHECKING
 
-from .. import gamekeys, jsonio, paths, settings
+from .. import gamekeys, jsonio, netstate, paths, settings
 from ..i18n import _, N_
 from ..link import GameLink, server_name
 from . import menus, restartnotice as notice, teamlead
@@ -612,6 +612,26 @@ class Outage:
         self.since = now
         self.answered: float | None = None
         self.shown = ""                         # what the game had on the screen at the last try
+        self.no_internet = False                # Windows said there was none, and that was said
+
+    def say(self, log: Callable[..., object], first: str | None = None) -> None:
+        """Tell of the computer's internet going or coming back during the wait, once each (netstate).
+        first: the line the wait begins with when the internet isn't what is wrong."""
+        down = netstate.down()
+        if down and not self.no_internet:
+            self.no_internet = True
+            first = _("the internet connection is down: waiting for it to come back")
+        elif down is False and self.no_internet:
+            self.no_internet = False
+            first = _("the internet connection is back: waiting for the server")
+        if first:
+            log(first, speak=True)
+
+    def back_words(self, minutes: int) -> str:
+        """The server is back: what was said to be wrong is what is said to be over."""
+        if self.no_internet:
+            return _("the internet connection is back after {n} minutes: going on", n=minutes)
+        return _("the server is back after {n} minutes: going on", n=minutes)
 
     def gap(self, now: float) -> float:
         """Seconds to the next try: 10 for five minutes, a minute up to half an hour, then five."""

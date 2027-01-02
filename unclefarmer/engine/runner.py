@@ -619,8 +619,10 @@ class Run(threading.Thread):
                         continue
                     if away is None and restarts.no_server(str(e)):
                         away = restarts.Outage(now)
-                        self.log(_("the server doesn't answer: waiting for it to come back"), speak=True)
-                    stuck = away is not None and away.stuck(now, busy or restarts.no_server(str(e)))
+                        away.say(self.log, _("the server doesn't answer: waiting for it to come back"))
+                    elif away is not None:
+                        away.say(self.log)
+                    stuck =away is not None and away.stuck(now, busy or restarts.no_server(str(e)))
                     if scheduled and (away is None or stuck or e.final):
                         # any other failure, before a wait or once the server is back: the few tries
                         self._sit_for_another_try(link, e, later, stop_at)
@@ -634,9 +636,8 @@ class Run(threading.Thread):
         finally:
             if away is not None and scheduled:      # (got in or not: the history says how long it waited)
                 self.server_waited = time.time() - away.since
-        if away is not None and scheduled:
-            self.log(_("the server is back after {n} minutes: going on",
-                       n=max(1, round(self.server_waited / 60))), speak=True)
+        if away is not None and (scheduled or away.no_internet):
+            self.log(away.back_words(max(1, round((time.time() - away.since) / 60))), speak=True)
 
     def _sit_for_the_server(self, link: AgentLink, away: restarts.Outage, failed: Stopped, farms: bool,
                             busy: bool, said: bool, stop_at: dt.datetime | None) -> None:
