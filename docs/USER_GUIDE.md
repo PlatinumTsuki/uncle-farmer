@@ -1043,7 +1043,7 @@ The skill keys and talents are read at the first fight, and again after a pause:
 
 Long-lasting buffs, such as Strong-Arm Aura, Battle Cry, and Requiem, are kept active. The bot casts them again when they expire or when the game reports that they have been removed.
 
-Shorter buffs, such as Bull's Eye, are used to prepare for difficult fights and fights against groups of monsters. Some classes keep theirs up in every fight, such as an Elf's Scorch or a Mage's Winter Horn and Ice Shield.
+Shorter buffs, such as Bull's Eye, are used to prepare for difficult fights and fights against groups of monsters. Some classes keep theirs up in every fight, such as an Elf's Scorch or a Mage's Winter Horn.
 
 **Removing debuffs**
 
@@ -1115,11 +1115,11 @@ Left on **Auto**, a Mage's skills go like this:
 - Ice Spikes are yours, and stay until an Ice Lance uses them up. At five, Ice Lance goes first and no arrow is used, unless you have Ice Finger. Once enough arrows have hit, the bot reads them with the accumulation-points key, **T**.
 - A hit breaks the arrow's channel, unless your **Ice Shield** holds. While a monster strikes you, the arrow is used only under the shield: one the bot saw you cast less than 30 seconds ago, with no HP lost since (the shield takes the damage until it is used up). If a blow lands while an arrow is being cast, the bot stops pressing it, and once your HP has gone down it goes on to the next skill at once. Otherwise no other skill is pressed while the arrow is being cast.
 - **Frost Nova** also freezes two or more monsters striking you without a shield when an Ice Arrow would come right after it, however far your target stands, except when a boss is among them, or while your Blizzard or Aqua Jet would break the freeze.
-- **Ice Shield** goes up when a fight starts, again whenever it is ready while you fight, and at once when walking off from a boss.
+- **Ice Shield** goes up at the first strike, once a monster is striking at you, and again whenever it is ready while you are struck. A fight starting is not enough. It also goes up at once when walking off from a boss.
 - **Winter Horn** and **Cold Winter** go in every fight. In a dungeon, Winter Horn waits for a strong monster, a boss or a group of three.
-- **Ice Barrier**, which lets you neither attack, move nor cast, is only the very last thing, under 25% HP (see the shields above). The bot never takes it off. Set it to **never** if you don't want it.
+- **Ice Barrier**, which lets you neither attack, move nor cast, is only the very last thing, under 25% HP (see the shields above), and then not for another 30 seconds, as its text allows. The bot never takes it off. Set it to **never** if you don't want it.
 - **Blizzard** is cast on a target up to 16 steps away; its ice falls 10 yards round it. It is not a channel, nor is Aqua Jet: you can walk while they go on.
-- The game sends no report of Cold Winter, Ice Barrier, Ice Shield, Retract the Barrier or Blizzard: the bot knows them by the sound the game plays. With an older agent, which can't hear sounds, Ice Shield, Cold Winter and Blizzard are pressed once and left to their cooldown (Ice Shield again a few seconds later when your HP keeps falling), and the arrow is never used while you are struck.
+- The game sends no report of Cold Winter, Ice Barrier, Ice Shield, Retract the Barrier or Blizzard: the bot knows them by the sound the game plays. With an older agent, which can't hear sounds, Ice Shield, Ice Barrier, Cold Winter and Blizzard are pressed once and left to their cooldown (Ice Shield or Ice Barrier again a few seconds later when your HP keeps falling), and the arrow is never used while you are struck.
 
 ### The Assassin
 

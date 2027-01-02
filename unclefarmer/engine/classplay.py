@@ -425,11 +425,13 @@ MAGE = ClassPlay(   # study: reponses 2027-01-01-etude-mage-theorie; sounds and 
         "Cold Winter": AUTO,           # a free buff outside the global cooldown: in every fight (free_press)
         "Winter Horn": EVERY_FIGHT,    # +30% magic damage 30 s, every 2 minutes; only hard fights before
         # absorbs 38,000 damage for 30 s and keeps hits from breaking our channels while it exists, 30 s
-        # cooldown: kept up in every fight (the player's choice), so the arrow goes under the blows.
+        # cooldown: raised at the first strike and again off cooldown while struck (the player's choice),
+        # so the arrow goes under the blows and none is spent on monsters that never reach us.
         # Also the general emergency, before a teleport (teleshield) and walking off from a boss (flight).
-        "Ice Shield": EVERY_FIGHT,
-        # 10 s of immunity in which we can neither attack, move nor cast: the general emergency, the very
-        # last thing under 25% HP (never raised walking off from a boss, which takes only free shields)
+        "Ice Shield": STRUCK,
+        # 10 s of immunity in which we can neither attack, move nor cast, and not again for 30 s: the
+        # general emergency, the very last thing under 25% HP (never raised walking off from a boss, which
+        # takes only free shields)
         "Ice Barrier": AUTO,
         "Retract the Barrier": AUTO,   # never pressed: taking the barrier off is the player's
         "Dispel Magic": AUTO,          # our dispel (dispel_now)
@@ -445,7 +447,7 @@ MAGE = ClassPlay(   # study: reponses 2027-01-01-etude-mage-theorie; sounds and 
             "Blizzard": 12481},
     placed=("Blizzard",),
     # where the sounds can't be heard (an older agent): pressed once, their cooldown trusted
-    unheard=("Ice Shield", "Cold Winter", "Blizzard"),
+    unheard=("Ice Shield", "Ice Barrier", "Cold Winter", "Blizzard"),
     flight=(("Ice Shield", AT_ONCE),),
     # 2 minutes of cooldown: spent on a dungeon's first monster, it is missing at the boss
     spare_inside=("Winter Horn",),

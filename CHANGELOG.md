@@ -9,8 +9,9 @@
 - The bot no longer takes every Ice Lance for a freeze, which could start an Ice Arrow into a monster's swing.
 - **Frost Nova** now does freeze the monsters striking you to protect an Ice Arrow that would follow it, even when your target stands farther off, and not against a boss, nor while your Blizzard or Aqua Jet would break the freeze.
 - A blow that lands while an **Ice Arrow** is being cast, with no shield, stops the bot pressing it again; once the blow has taken HP, the next skill goes at once.
-- **Ice Shield** is kept up in fights (raised as one starts and again whenever it is ready), and when walking off from a boss. While a monster strikes you, Ice Arrow is used only under a shield no HP was lost through. **Winter Horn** is used in every fight (in a dungeon, for a hard one), and named when it is on no key.
-- Cold Winter, Ice Barrier, Ice Shield, Retract the Barrier and Blizzard are now confirmed by the sound the game plays, as it sends no report of them. With an older agent, Ice Shield, Cold Winter and Blizzard are pressed once and left to their cooldown.
+- **Ice Shield** goes up at the first strike of a monster (not as a fight starts), again whenever it is ready while you are struck, and when walking off from a boss. While a monster strikes you, Ice Arrow is used only under a shield no HP was lost through. **Winter Horn** is used in every fight (in a dungeon, for a hard one), and named when it is on no key.
+- **Ice Barrier** now has its 30-second cooldown, as its text says: once cast, the bot no longer presses it again while the game refuses it.
+- Cold Winter, Ice Barrier, Ice Shield, Retract the Barrier and Blizzard are now confirmed by the sound the game plays, as it sends no report of them. With an older agent, Ice Shield, Ice Barrier, Cold Winter and Blizzard are pressed once and left to their cooldown.
 - **Blizzard** is cast on targets up to 16 steps away, not 10.
 - A channel that a talent makes faster no longer makes the bot press too early, and no other skill is pressed while Ice Arrow is channelled, unless a blow has broken it.
 

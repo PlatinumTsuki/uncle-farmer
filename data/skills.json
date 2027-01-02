@@ -3101,7 +3101,7 @@
    {
     "text": "Cover yourself with an ice barrier, immune to all damage for 10 seconds, during which you cannot attack, move, or cast skills. It will also trigger Hypothermia, which causes you to be unable to cast Ice Barrier again for 30 seconds, cost 1% mana.",
     "range": null,
-    "cd": null,
+    "cd": 30.0,
     "cast": null,
     "targets": null,
     "rage_gain": null,

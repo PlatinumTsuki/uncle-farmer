@@ -290,15 +290,20 @@ SHIELD_KEYS = ["Magic Sphere", "Ice Shield", "Ice Barrier"]
 FINE = {"id": ME, "x": 50.0, "y": 50.0, "hp": 100000, "maxhp": 100000}
 
 
-def test_ice_shield_goes_up_when_a_fight_starts_and_again_off_cooldown(clock: Clock) -> None:
-    assert classplay.of("Mage").use("Ice Shield") == classplay.EVERY_FIGHT
-    _g, _b, sb = fight(clock, SHIELD_KEYS, [], 0.1)       # nothing strikes at us
+def test_ice_shield_goes_up_at_the_first_strike_and_again_off_cooldown_while_struck(clock: Clock) -> None:
+    assert classplay.of("Mage").use("Ice Shield") == classplay.STRUCK
+    _g, b, sb = fight(clock, SHIELD_KEYS, [], 0.1)       # nothing strikes at us
     clock.advance(40.0)
+    assert sb.class_press(FINE, clock.now, (False, 1)) is None      # a fight starting is no reason
+    b.attackers = lambda: {-5}                         # type: ignore[method-assign]  # the first strike
     got = sb.class_press(FINE, clock.now, (False, 1))
     assert got is not None and got[1] == "Ice Shield"
     clock.advance(10.0)                          # still on us: not again
     assert sb.class_press(FINE, clock.now, (False, 1)) is None
     clock.advance(21.0)
+    b.attackers = lambda: set[int]()             # type: ignore[method-assign]  # ready, but nothing strikes
+    assert sb.class_press(FINE, clock.now, (False, 1)) is None
+    b.attackers = lambda: {-5}                         # type: ignore[method-assign]
     got = sb.class_press(FINE, clock.now, (False, 1))
     assert got is not None and got[1] == "Ice Shield"
 
@@ -311,8 +316,8 @@ def test_no_ice_shield_with_nothing_to_fight(clock: Clock) -> None:
 
 
 def test_ice_shield_goes_before_winter_horn_whatever_their_keys(clock: Clock) -> None:
-    _g, _b, sb = fight(clock, ["Magic Sphere", "Winter Horn", "Ice Shield"], [], 0.1)
-    clock.advance(150.0)
+    sb = struck_book(clock, ["Magic Sphere", "Winter Horn", "Ice Shield"])
+    clock.advance(110.0)                         # (Winter Horn's 2 minutes since that short fight)
     got = sb.class_press(FINE, clock.now, (False, 1))
     assert got is not None and got[1] == "Ice Shield"
 

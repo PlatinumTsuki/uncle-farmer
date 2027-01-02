@@ -1,7 +1,7 @@
 # pyright: reportPrivateUsage=false
-"""The Mage as measured in game: the skills heard by their sounds, Ice Shield kept up so that Ice Arrow
-goes under the blows, the arrow that opens on an untouched monster, the spikes an Ice Lance uses up,
-Blizzard's range and what its ice does to a freeze."""
+"""The Mage as measured in game: the skills heard by their sounds, Ice Shield raised at the first strike
+so that Ice Arrow goes under the blows, Ice Barrier's 30 seconds, the arrow that opens on an untouched
+monster, the spikes an Ice Lance uses up, Blizzard's range and what its ice does to a freeze."""
 from __future__ import annotations
 
 import math
@@ -236,14 +236,36 @@ def test_no_shield_on_our_keys_and_never_the_arrow_under_the_blows(clock: Clock)
 
 
 def test_the_player_s_never_keeps_the_shield_down(clock: Clock) -> None:
-    _g, b, sb = book(clock, ARROW_KEYS, profile={"skill_use": {"Ice Shield": "never"}})
+    _g, b, sb = book(clock, ARROW_KEYS, profile={"skill_use": {"Ice Shield": "never"}}, striking=1)
     clock.advance(30.0)
     assert sb.class_press(b.me(), clock.now, (False, 1)) is None
 
 
+def test_the_arrow_opens_with_no_shield_and_the_first_strike_raises_it(clock: Clock) -> None:
+    _g, b, sb = book(clock, ARROW_KEYS)
+    clock.advance(30.0)
+    assert picked(sb, b, mob()) == "Ice Arrow"             # nothing strikes us: no shield spent
+    _g, b, sb = book(clock, ARROW_KEYS, striking=1)
+    clock.advance(30.0)
+    sb._note_swing(swing(clock.now - 0.1), ME)
+    assert picked(sb, b, mob(4.0)) == "Ice Shield"
+
+
+def test_a_first_strike_during_the_arrow_raises_the_shield_once_its_channel_is_over(clock: Clock) -> None:
+    _g, b, sb = book(clock, ARROW_KEYS)
+    clock.advance(30.0)
+    assert picked(sb, b, mob()) == "Ice Arrow"
+    clock.advance(0.5)
+    b.striking = 1
+    sb._note_swing(swing(clock.now - 0.05), ME)
+    assert picked(sb, b, mob(4.0)) is None                 # no HP lost: the arrow goes on, nothing over it
+    b.hp = 99000                                           # the blow broke it
+    assert picked(sb, b, mob(4.0)) == "Ice Shield"
+
+
 @pytest.mark.parametrize("where", ["a dungeon run", "a dungeon's map"])
 def test_the_shield_goes_up_in_a_dungeon_too(clock: Clock, monkeypatch: pytest.MonkeyPatch, where: str) -> None:
-    _g, b, sb = book(clock, ARROW_KEYS)
+    _g, b, sb = book(clock, ARROW_KEYS, striking=1)
     clock.advance(30.0)
     if where == "a dungeon run":
         b.in_instance = True                                    # type: ignore[attr-defined]
@@ -255,6 +277,26 @@ def test_the_shield_goes_up_in_a_dungeon_too(clock: Clock, monkeypatch: pytest.M
         monkeypatch.setattr(xpcard, "dungeon_map", this_dungeon)
     got = sb.class_press(b.me(), clock.now, (False, 1))
     assert got is not None and got[1] == "Ice Shield"
+
+
+def test_ice_barrier_is_not_asked_again_in_its_30_seconds(clock: Clock) -> None:
+    """Its text: Hypothermia, no Ice Barrier again for 30 seconds."""
+    g, b, sb = book(clock, ["Magic Sphere", "Ice Barrier"], striking=1)
+    assert (sb.skill("Ice Barrier") or {}).get("cd") == 30
+    clock.advance(30.0)
+    b.hp = 20000
+    got = sb.emergency(b.me(), clock.now, fighting=True)
+    assert got is not None and got[1] == "Ice Barrier"
+    assert g.press("Ice Barrier")
+    clock.advance(0.5)
+    sb.read_casts(ME)
+    for _look in range(5):                                 # in the barrier, then out of it, HP still low
+        clock.advance(5.0)
+        sb.read_casts(ME)
+        assert sb.emergency(b.me(), clock.now, fighting=True) is None
+    clock.advance(6.0)
+    got = sb.emergency(b.me(), clock.now, fighting=True)
+    assert got is not None and got[1] == "Ice Barrier"
 
 
 def test_no_frost_nova_for_an_arrow_the_shield_protects(clock: Clock) -> None:

@@ -1917,9 +1917,7 @@ class SkillBook:
         mine = [dict(x, page=pg) for pg, row in self.slots.items() for x in row
                 if self.class_pressed(x) and x["name"] not in self.class_play.releases and self.allowed(x)
                 and (not shields or self.shield(x))]
-        # (a stable sort: key order next; a shield kept up in every fight, the Mage's, before the other buffs)
-        mine.sort(key=lambda x: (classplay.PRESSED.index(x["rule"].kind),
-                                 not (x["rule"].kind == "every_fight" and self.shield(x))))
+        mine.sort(key=lambda x: classplay.PRESSED.index(x["rule"].kind))     # (a stable sort: key order next)
         for x in mine:
             name, rule = x["name"], x["rule"]
             if bool(x.get("no_gcd")) != free or (x.get("cast") and self.on_the_move):

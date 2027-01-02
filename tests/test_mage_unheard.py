@@ -14,7 +14,7 @@ from conftest import ME, Bot, Clock, Game, as_bot, as_kind, as_parts
 from unclefarmer.engine import classplay, combat, teleshield
 from unclefarmer.engine.botparts import fighting
 
-SILENT = ("Ice Shield", "Cold Winter")        # (Winter Horn sends its report)
+SILENT = ("Ice Shield", "Ice Barrier", "Cold Winter")        # (Winter Horn sends its report)
 KEYS = ["Magic Sphere", "Ice Shield", "Cold Winter", "Winter Horn"]
 
 
@@ -75,7 +75,8 @@ def run(clock: Clock, g: Silent, sb: combat.SkillBook, seconds: float, hp: int =
 
 def test_the_mage_s_possibly_silent_buffs(clock: Clock) -> None:
     play = classplay.of("Mage")
-    assert play.unheard == ("Ice Shield", "Cold Winter", "Blizzard") and set(play.unheard) <= set(play.sounds)
+    assert play.unheard == ("Ice Shield", "Ice Barrier", "Cold Winter", "Blizzard")
+    assert set(play.unheard) <= set(play.sounds)
     assert "Winter Horn" not in play.unheard and "Winter Horn" not in play.sounds
     assert all(classplay.of(n).unheard == () for n in classplay.PLAYS if n != "Mage")
 
@@ -238,6 +239,13 @@ def test_a_shield_in_doubt_does_not_hold_back_the_last_one(clock: Clock) -> None
     g.hp = 20000
     got = sb.emergency(g.me(), clock.now, fighting=True)
     assert got is not None and got[1] == "Ice Barrier"
+
+
+def test_a_silent_barrier_is_pressed_once_in_its_30_seconds(clock: Clock) -> None:
+    g, _b, sb = refusing(clock, ["Magic Sphere", "Ice Barrier"], hp=20000)
+    run(clock, g, sb, 28.0, 20000)
+    # (the presses, not the casts: the game refuses every one more in its 30 seconds)
+    assert g.log.count("Ice Barrier") == 1 and g.tried["Ice Barrier"] == 1, (g.tried, g.log)
 
 
 def test_once_the_game_reports_a_cast_it_is_waited_for_as_any(clock: Clock) -> None:
