@@ -59,6 +59,14 @@ def test_no_blues_without_mp_and_no_pet_rows_without_a_pet() -> None:
     assert [r["item"] for r in rows] == ["Large Red Potion"]
 
 
+@pytest.mark.parametrize("pets", [[], [{"name": "Frog", "use": False}]])
+def test_the_highest_pet_with_none_ticked_needs_its_supplies_too(pets: list[dict[str, Any]]) -> None:
+    bag = {"Pet Large Red Potion": 9, "Pet Large Blue Potion": 9, "Pet Rice Roll": 9}
+    rows = bagrules.suggest_supplies(_scan([], bag), {"pets": pets, "pet_best": True})
+    assert [r["item"] for r in rows] == ["Pet Large Red Potion", "Pet Large Blue Potion", "Pet Rice Roll"]
+    assert bagrules.suggest_supplies(_scan([], bag), {"pets": pets, "pet_best": False}) == []
+
+
 def test_the_pet_s_food_is_the_one_the_profile_feeds() -> None:
     rows = bagrules.suggest_supplies(_scan([]), {**PET, "pet_food": "Pet Rice Roll"})
     assert _sizes(rows) == {"Pet Rice Roll": (3, 30, "tell")}

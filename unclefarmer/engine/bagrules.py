@@ -265,12 +265,12 @@ def _strongest(names: Sequence[str]) -> str | None:
 
 def _wanted(kind: str, p: dict[str, Any]) -> bool:
     """Whether the character needs this kind of supply: the blues only for one that uses MP, the
-    pet's only with a pet ticked."""
+    pet's only with a pet ticked, or the highest one taken out with none ticked (pet_best)."""
     if kind == "mp_potion":
         return bool(p.get("mp_use", True))
     if kind.startswith("pet_"):
         pets: object = p.get("pets")
-        return json.is_array(pets) and any(json.is_object(x) and x.get("use") for x in pets)
+        return bool(p.get("pet_best")) or json.is_array(pets) and any(json.is_object(x) and x.get("use") for x in pets)
     return True
 
 
