@@ -15,7 +15,7 @@ from ...atlaslib import cell_on, crosses_wall
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
 from .. import (assassin, beasts, bosses, bossrange, classplay, combat, fieldnotes, followopts, freewalk, hazards,
-                pets, picking, poisonmap, refusals, teamheal, xpcard, zonefarm)
+                mage, pets, picking, poisonmap, refusals, teamheal, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, NoWay, Respawned, Stopped, agent_strike, in_secret_room,
                    note_failure, skill_things, snap_map)
 from ...link import GameLink
@@ -1769,6 +1769,17 @@ class FightingMixin(Parts):
         self.sleep(0.3)
         return "again"
 
+    def _may_press_again(self, f: "_Fight", sb: combat.SkillBook, name: str, aimed: combat.Skill) -> bool:
+        """A burst's look before its next press: the aim (fight_can_press), and for the Mage's Ice Arrow
+        no blow since it was pressed without a shield (mage.MageIce.struck)."""
+        if not self.fight_can_press(f, aimed, retry=True):
+            return False
+        ice: mage.MageIce | None = getattr(sb, "ice", None)
+        if ice is not None and ice.struck(name, self.clock.time()):
+            f.press_block = "again"     # (pick anew; the game refused nothing)
+            return False
+        return True
+
     def _fight_burst(self, f: "_Fight", sb: combat.SkillBook, picked: combat.Press) -> bool:
         """Press the picked skill until the game casts it. True when the fight ends: refused again
         and again at a monster we never hurt."""
@@ -1779,7 +1790,7 @@ class FightingMixin(Parts):
             # (pressing took the freed channel from the book: it is still judged as one between the
             # presses, with no channel to wait for)
             aimed = dict(skill, cast=None) if free else skill
-            self.burst_check = lambda: self.fight_can_press(f, aimed, retry=True)
+            self.burst_check = lambda: self._may_press_again(f, sb, picked[1], aimed)
         try:
             self.burst_skill = picked[1]
             longest = sb.free_burst_time() if free else sb.burst_time(picked[1])

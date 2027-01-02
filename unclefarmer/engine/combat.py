@@ -1955,6 +1955,8 @@ class SkillBook:
         cast in any recorded night. Skills set to Never or emergency-only stay out (support_skills)."""
         if not self.b.p.get("use_buffs", True):
             return None
+        if self.ice is not None and self.ice.channel_left(now):
+            return None           # (an arrow is being channelled: another skill may cut it short)
         hurt = hp_pct(me) < FREE_GUARD_BELOW
         for x in self.support_skills():
             name = x["name"]
@@ -2373,6 +2375,8 @@ class SkillBook:
             # a silent skill is a buff on us: aimed at no monster, so the monster's death (forget_target)
             # or a map change (forget_the_map) doesn't drop its press before its sound is heard
             self.pending_target[choice["name"]] = None if self.silent(choice["name"]) else self.target_id
+            if self.ice is not None:
+                self.ice.on_press(choice["name"])
         else:
             self.used[choice["name"]] = now
             self.used[self.cd_group(choice)] = now

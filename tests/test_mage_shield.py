@@ -11,8 +11,12 @@ from typing import Any
 import pytest
 from conftest import ME, Clock, as_parts, fight
 from test_classplay import SoundGame, StruckBot
+from test_fighting import Bot as FightBot
+from test_fighting import Link, monster
+from test_fighting import profile as fight_profile
 
 from unclefarmer.engine import classplay, combat, xpcard
+from unclefarmer.engine.botparts import fighting
 
 COLD, BARRIER, SHIELD, RETRACT, BLIZZARD = 12530, 12531, 12532, 12550, 12481
 SOUNDS = {"Cold Winter": COLD, "Ice Barrier": BARRIER, "Ice Shield": SHIELD, "Retract the Barrier": RETRACT,
@@ -427,6 +431,141 @@ def test_a_broken_arrow_is_not_waited_for_past_its_channel(clock: Clock) -> None
     sb.pressed(sb.skill("Ice Arrow") or {}, clock.now)
     clock.advance(1.9)
     assert not sb.gcd_wait(clock.now)
+
+
+def arrow_burst(clock: Clock, blow: str = "", shield: bool = False) -> tuple[list[float], Any, combat.SkillBook,
+                                                                              MageBot]:
+    """A fight's burst of Ice Arrow at a wolf; `blow` ("hit", or "dodge": no HP lost) lands 0.5 s into the
+    channel, and the arrow is reported 1.5 s after the first press. The times of the presses, the fight."""
+    g, sbot, sb = book(clock, ARROW_KEYS if shield else ARROW_KEYS[:3])
+    clock.advance(30.0)
+    if shield:
+        cast(clock, g, sb, "Ice Shield")
+        clock.advance(2.0)
+    wolf = monster(-5, x=110.0, hp=900)
+    sent = clock.now
+    presses: list[float] = []
+    happened: set[str] = set()
+
+    def game_takes(_line: str) -> str:
+        after = clock.now - sent
+        presses.append(after)
+        if blow and after >= 0.5 and "blow" not in happened:
+            happened.add("blow")
+            row = swing(clock.now)
+            if blow == "dodge":
+                row["hits"] = [[ME, 2, 0]]
+            elif not shield:
+                sbot.hp -= 500                          # (a shield takes the blow: no HP lost)
+            g.casts.append(row)
+        if after >= 1.5 and "report" not in happened:
+            happened.add("report")
+            g.casts.append(ours(clock.now, "Ice Arrow", [-5]))
+        return "tapped"
+
+    b = FightBot(link=Link(send=game_takes), prof=fight_profile())
+    b.skillbook = sb
+    b.clear_shot = lambda *a, **k: True                 # type: ignore[method-assign]
+    b.entities = [wolf]
+    f = fighting._Fight(b, wolf)
+    b.fight_position(f, b.snap())
+    arrow = sb.skill("Ice Arrow") or {}
+    sb.pressed(arrow, clock.now, repeated=True)
+    assert b._fight_burst(f, sb, (arrow["key"], "Ice Arrow")) is False
+    return presses, f, sb, sbot
+
+
+@pytest.mark.parametrize("blow", ["hit", "dodge"])
+def test_a_burst_of_the_arrow_stops_at_a_blow(clock: Clock, blow: str) -> None:
+    presses, f, sb, _b = arrow_burst(clock, blow)
+    assert presses[-1] < 0.8                                       # not pressed again under the blows
+    assert f.press_block == "again" and f.refused_run == 0 and "Ice Arrow" not in getattr(sb, "refused", {})
+
+
+def test_after_a_blow_broke_the_arrow_the_sphere_goes_at_once(clock: Clock) -> None:
+    _presses, _f, sb, b = arrow_burst(clock, "hit")
+    assert not sb.gcd_wait(clock.now) and picked(sb, b, mob()) == "Ice Lance"
+
+
+def test_after_a_dodged_blow_the_arrow_s_channel_is_left_to_end(clock: Clock) -> None:
+    _presses, _f, sb, b = arrow_burst(clock, "dodge")
+    assert sb.pick({"self": b.me(), "entities": [b.me(), mob()]}, mob(), burst=True) == "wait"
+
+
+@pytest.mark.parametrize("blow, shield", [("", False), ("hit", True), ("dodge", True)])
+def test_the_arrow_s_burst_goes_on_with_no_blow_or_under_the_shield(clock: Clock, blow: str, shield: bool) -> None:
+    presses, f, sb, _b = arrow_burst(clock, blow, shield)
+    assert presses[-1] >= 1.5 and f.press_block is None and sb.press_confirmed
+
+
+def channelling(clock: Clock, keys: list[str]) -> tuple[MageGame, MageBot, combat.SkillBook]:
+    """Ice Arrow pressed once (the press burst off), its report still to come."""
+    g, b, sb = book(clock, keys, profile={"press_burst": False})
+    clock.advance(30.0)
+    sb.pressed(sb.skill("Ice Arrow") or {}, clock.now)
+    return g, b, sb
+
+
+def answer(sb: combat.SkillBook, b: MageBot) -> str:
+    got = sb.pick({"self": b.me(), "entities": [b.me(), mob()]}, mob())
+    return got[1] if isinstance(got, tuple) else str(got)
+
+
+def test_no_free_buff_while_the_arrow_is_channelled(clock: Clock) -> None:
+    _g, b, sb = channelling(clock, [*ARROW_KEYS[:3], "Cold Winter"])
+    clock.advance(0.5)
+    assert answer(sb, b) == "wait"
+    sb._fold_cast(ours(clock.now + 1.0, "Ice Arrow", [-5]), ME)
+    clock.advance(1.1)
+    assert answer(sb, b) == "Cold Winter"
+
+
+@pytest.mark.parametrize("hp, expected", [(90000, "Ice Lance"), (20000, "Ice Barrier")])
+def test_a_broken_arrow_holds_nothing_back(clock: Clock, hp: int, expected: str) -> None:
+    _g, b, sb = channelling(clock, [*ARROW_KEYS[:3], "Ice Barrier"])
+    clock.advance(0.4)                                             # (past a refused press's short retry)
+    b.hp, b.striking = hp, 1
+    sb._note_swing(swing(clock.now), ME)
+    assert not sb.gcd_wait(clock.now) and answer(sb, b) == expected
+    b.hp = 100000                                                  # (healed since: still broken)
+    assert sb.ice is not None and not sb.ice.channel_left(clock.now)
+
+
+def test_a_blow_the_shield_takes_breaks_no_arrow(clock: Clock) -> None:
+    g, b, sb = book(clock, ARROW_KEYS, profile={"press_burst": False})
+    clock.advance(30.0)
+    cast(clock, g, sb, "Ice Shield")
+    clock.advance(2.0)
+    sb.pressed(sb.skill("Ice Arrow") or {}, clock.now)
+    clock.advance(0.5)
+    sb._note_swing(swing(clock.now), ME)
+    assert sb.gcd_wait(clock.now) and answer(sb, b) == "wait"
+
+
+@pytest.mark.parametrize("ours_goes_on", ["Blizzard", "Aqua Jet"])
+def test_no_frost_nova_for_an_arrow_while_our_damage_would_break_the_freeze(clock: Clock,
+                                                                            ours_goes_on: str) -> None:
+    _g, b, sb = book(clock, ["Magic Sphere", "Ice Lance", "Ice Arrow", "Frost Nova"])
+    clock.advance(30.0)
+    near = [mob(4.0, mid=-6), mob(5.0, mid=-7)]
+    assert sb.ice is not None
+    if ours_goes_on == "Blizzard":
+        sb.ice.rain_until = clock.now + 8.0
+    else:
+        sb.landed[("Aqua Jet", -7)] = clock.now                    # on one of the two: that one stays free
+
+    def room() -> str | None:
+        sb.used["Ice Lance"] = clock.now - 3.0
+        for e in near:
+            sb._note_swing(swing(clock.now - 0.1, e["id"]), ME)
+        v = combat._PickView(sb, {"self": b.me(), "entities": [b.me(), *near]}, near[0],
+                             sb._usable(sb.page(), False, clock.now)[0], sb.page(), clock.now)
+        assert sb.ice is not None
+        got = sb.ice.room(v)
+        return got["name"] if got else None
+    assert room() is None
+    clock.advance(9.0)                                             # the rain, or the jet, is over
+    assert room() == "Frost Nova"
 
 
 def test_a_channel_made_shorter_is_no_trip_to_the_game(clock: Clock) -> None:

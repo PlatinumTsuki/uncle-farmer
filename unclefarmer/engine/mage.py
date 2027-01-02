@@ -87,6 +87,8 @@ class MageIce:
         self.shield_until = 0.0  # our Ice Shield, seen cast, lasts till then unless used up (shielded)
         self.shield_hp: float | None = None    # ... and our HP at the last look since
         self.rain_until = 0.0    # our Blizzard falls till then, breaking the freeze of what it hurts
+        self.arrow_hp: float | None = None     # our HP as the last Ice Arrow was pressed
+        self.broken_at: float | None = None    # when the arrow a blow broke was pressed
 
     # ---------------------------------------------------------------- what the casts say
     def cast(self, info: Skill, hits: list[list[int]], t: float) -> None:
@@ -166,14 +168,43 @@ class MageIce:
             self.shield_hp = hp
         return now + lasting <= self.shield_until
 
+    # ---------------------------------------------------------------- the arrow's channel
+    def on_press(self, name: str) -> None:
+        """Our HP as an arrow is pressed: a loss of it since says a blow broke its channel."""
+        if name == ICE_ARROW:
+            self.arrow_hp, self.broken_at = self.book.our_hp(), None
+
+    def _arrow_hurt(self, now: float) -> bool:
+        """Our HP has gone down since the arrow was pressed, with no shield to take the blow: its channel
+        is over and did nothing (measured: no damage, no spike, and the game says nothing)."""
+        if self.shielded(now):
+            return False
+        hp = self.book.our_hp()
+        return hp is not None and self.arrow_hp is not None and hp < self.arrow_hp
+
+    def struck(self, name: str, now: float) -> bool:
+        """A blow has come since our arrow was pressed, no shield of ours taking it (a swing at us, a
+        dodged one too, or HP gone): it isn't pressed again, as that press would start a channel under
+        the blows."""
+        sent = self.book.pending.get(name) if name == ICE_ARROW else None
+        if sent is None or self.shielded(now):
+            return False
+        return self._arrow_hurt(now) or any(seen[-1] > sent for seen in self.book.swings.values() if seen)
+
     def channel_left(self, now: float) -> float:
         """Seconds until a pressed arrow still unreported has surely ended its channel: another press
-        before that would cut it short or be refused."""
+        before that would cut it short or be refused. 0 once a blow has broken it."""
         sent = self.book.pending.get(ICE_ARROW)
-        if sent is None:
+        if sent is None or sent == self.broken_at:
             return 0.0
         x = self.book.skill(ICE_ARROW) or {}
-        return max(0.0, sent + float(x.get("cast") or 0) + CHANNEL_SLACK - now)
+        left = sent + float(x.get("cast") or 0) + CHANNEL_SLACK - now
+        if left <= 0:
+            return 0.0
+        if self._arrow_hurt(now):         # (our HP is read only while the channel may still run)
+            self.broken_at = sent
+            return 0.0
+        return left
 
     # ---------------------------------------------------------------- the pick
     def room(self, v: View) -> Skill | None:
@@ -185,8 +216,8 @@ class MageIce:
         if not self._channel_to_protect(v):
             return None
         att = self.book.swinging(v.now)
-        if len(att) < ROOM_ATTACKERS:
-            return None
+        if len(att) < ROOM_ATTACKERS or any(self._hurting(i, v.now) for i in att):
+            return None           # (our Blizzard or Aqua Jet would break its freeze at once)
         where = {e["id"]: e for e in v.foes}
         if not all(i in where for i in att):
             return None
