@@ -28,15 +28,19 @@ MINUTES = 5
 
 def is_problem(run: Any) -> bool:
     """Did the run end in a way nobody asked for? Not after Stop or a game closed by force, nor when
-    the player took the game (another character came in, the game gone while paused); an error or a
-    lost game always; else a stop that was neither the plan's own end nor an expected one."""
+    the player took the game (another character came in, the game gone while paused). Always for a
+    lost game, a stuck character and something that failed on its own (trouble); never else for an
+    expected end (a tool or Triggers run is marked failed on any stop); else an error, or a stop
+    that wasn't the plan's own end."""
     if run.stop_event.is_set() or getattr(run, "closed_by_force", False) or run.end_kind == "player":
         return False
-    if run.failed or run.game_lost or run.end_kind == "stuck":
+    if run.game_lost or run.end_kind == "stuck" or getattr(run, "trouble", False):
         return True
-    if run.end_kind in ("day_over", "done") or getattr(run, "expected_end", False):
+    if getattr(run, "expected_end", False):
         return False
-    return bool(run.safety_stop)
+    if run.failed:
+        return True
+    return run.end_kind not in ("day_over", "done") and bool(run.safety_stop)
 
 
 def paused_runs(frame: Any) -> list[Any]:

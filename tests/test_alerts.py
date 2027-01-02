@@ -170,6 +170,12 @@ def test_a_run_with_no_bot_yet_and_a_closed_window_are_left_alone(played: list[s
     ({"failed": True, "end_kind": "day_over"}, True),
     ({"failed": True, "end_kind": "player"}, False),              # another character came in, or paused game gone
     ({"failed": True, "game_lost": True, "closed_by_force": True}, False),
+    # a tool or Triggers run is marked failed on any stop, an expected one too
+    ({"failed": True, "expected_end": True}, False),
+    ({"failed": True, "expected_end": True, "safety_stop": True, "end_kind": "called_away"}, False),
+    ({"failed": True, "expected_end": True, "trouble": True}, True),      # a step of a list failed too
+    ({"failed": True, "expected_end": True, "game_lost": True}, True),
+    ({"expected_end": True, "end_kind": "stuck"}, True),
 ])
 def test_only_an_end_nobody_asked_for_is_trouble(over: dict[str, Any], problem: bool) -> None:
     assert alerts.is_problem(run(**over)) is problem

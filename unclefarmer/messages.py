@@ -848,6 +848,7 @@ class Messenger(threading.Thread):
             done = Stopped(_("couldn't get to {npc}", npc=name) if short else
                            _("went to {name} as they asked", name=name))
             done.stay = True              # the run ends beside them, not at its end place
+            done.normal_end = not short   # called and there: no alarm (stuck on the way is trouble)
             done.friend = name            # (a secret room isn't left when they are in it with us)
             done.final = True             # asked once: no task may pass over it and go on
             raise done

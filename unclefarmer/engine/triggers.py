@@ -39,7 +39,7 @@ from ..errors import carry_on
 from ..i18n import N_, _
 from ..link import AgentError
 from . import activities, keyboard, town
-from .botparts.base import DayOver, GameBroken, GameLost, Stopped, WrongCharacter
+from .botparts.base import DayOver, GameBroken, GameLost, Stopped, WrongCharacter, expected_stop
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -437,9 +437,18 @@ def _done_before(leading: list[str], job: str, head: str, log: Callable[..., Non
     return False
 
 
+def _note_failure(e: BaseException, trouble: Callable[[], None]) -> bool:
+    """A step didn't finish: was it cut as meant (the day's stop, a player's call)? trouble() else."""
+    meant = isinstance(e, Stopped) and expected_stop(e)
+    if not meant:
+        trouble()
+    return meant
+
+
 def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[], bool],
               farming_window: Callable[[], None] | None = None, skip: Sequence[str] = (),
-              progress: Callable[[str], None] = lambda _job: None) -> list[tuple[str, bool]]:
+              progress: Callable[[str], None] = lambda _job: None,
+              trouble: Callable[[], None] = lambda: None) -> list[tuple[str, bool]]:
     """Execute enabled steps in saved order, returning [(action, finished)] for attempted actions.
     A failed deterministic action raises TriggerFailed; unchecked ordinary failures continue.
     Stop/fatal connection errors end the stage. An interrupted delay propagates to the enclosing
@@ -450,7 +459,8 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
     A game lost, a broken one or another character in it ends either stage by raising: the run must
     know its game was lost (after the list too, so it is opened again and the list taken up).
     skip: the steps a run cut off in the middle of the list had finished (they are in this order at
-    its start, and left out); progress(job) is told after each step that is over, to keep the place."""
+    its start, and left out); progress(job) is told after each step that is over, to keep the place.
+    trouble() is told of each step that failed for a reason of its own, not cut as meant."""
     rows: list[dict[str, Any]] = [row for row in steps(b.p, stage) if row["enabled"]]
     jobs = [row["action"] for row in rows]
     done: list[tuple[str, bool]] = []
@@ -465,6 +475,7 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
         if _done_before(leading, job, head, log):
             continue
         log(_("{stage}, automatically: {job}", stage=head, job=what(job)))
+        meant = False       # the step was cut as meant: the day's stop, a player's call
         try:
             _run_listed(b, job, places, index, farming_window, log, stage == "after")
             _chores_went_well(b, job, rows[index]["deterministic"])
@@ -474,6 +485,7 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
             raise
         except Stopped as e:
             done.append((job, False))
+            meant = _note_failure(e, trouble)
             if _ends_stage(b, e, stage, stopped):
                 if stage == "before" or getattr(e, "stuck_in_zone", False):    # (the player takes over)
                     raise
@@ -481,6 +493,7 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
             log(_("{job} didn't finish: {why}", job=what(job), why=e), True)
         except (AgentError, OSError) as e:
             done.append((job, False))
+            _note_failure(e, trouble)
             log(_("{job} didn't finish: {why}", job=what(job), why=e), True)
             if isinstance(e, AgentError) or stage == "before":
                 raise                # the game is gone: nothing else can be done in it
@@ -488,9 +501,12 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
         except Exception as e:       # a bug in one job must not keep the others from running
             carry_on(e, "the %s-farming job %s" % (stage, job))
             done.append((job, False))
+            _note_failure(e, trouble)
             log(_("{job} didn't finish: {why}", job=what(job), why=repr(e)), True)
         if not done[-1][1] and rows[index]["deterministic"]:
-            raise TriggerFailed(_("{stage}: sequence stopped because {job} failed", stage=head, job=what(job)))
+            failed = TriggerFailed(_("{stage}: sequence stopped because {job} failed", stage=head, job=what(job)))
+            failed.normal_end = meant
+            raise failed
         progress(job)
         if done[-1][1] and index + 1 < len(rows) and rows[index]["delay"]:
             delay = rows[index]["delay"]

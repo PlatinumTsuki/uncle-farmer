@@ -206,7 +206,7 @@ To continue the run, press **F6** again or use the same button, now labeled **Go
 **File, Settings, Alerts** has boxes for when you are away from the game, all off by default. The sounds come from Uncle Farmer, so a muted game changes nothing.
 
 - **Remind me that a run is paused**, every so many minutes (5 by default): a short sound and "Hero is still paused". Only for a pause you asked for (the **Pause** button or key, or a private message), not for a wait for the server or for the drop time.
-- **Play an alarm sound** and **Show a Windows notification**, each on its own, when something goes wrong: a run ending on an error, a lost game or a stop nobody asked for (no potions left, HP too low, stuck, and so on), and a scheduled run that was missed, skipped or couldn't start. A run that ends as it should rings nothing: its plan, **Stop**, the daily stop, the drop time used up, a player's call. Several at once make one sound.
+- **Play an alarm sound** and **Show a Windows notification**, each on its own, when something goes wrong: a run ending on an error, a lost game or a stop nobody asked for (no potions left, HP too low, stuck, and so on), and a scheduled run that was missed, skipped or couldn't start. A run that ends as it should rings nothing: its plan, **Stop**, the daily stop, the drop time used up, a player's call (a `come` that can't get to the player does ring). It still rings when something else failed, such as a step of the **After farming** list. Several at once make one sound.
 
 The Windows notification also needs Windows to allow notifications for Uncle Farmer.
 

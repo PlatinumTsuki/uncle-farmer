@@ -25,7 +25,7 @@ from ..link import agents, AgentError, AgentLink, server_name
 from . import (activities, bossrange, chain, chores, deadserver, freewalk, hazards, keyboard, keyslots, medals, poisonmap,
                restarts, resume, smith, takeback, talents, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import AGENT_SHEET, DayOver, GameBroken, GameLost, WrongCharacter
+from .botparts.base import AGENT_SHEET, DayOver, GameBroken, GameLost, WrongCharacter, expected_stop
 from .botparts.parts import Sighting, Where
 from .script import Runner, ScriptError, parse
 
@@ -196,6 +196,9 @@ class Run(threading.Thread):
         self.drop_spare: float | None = None   # ... its drop time left past the kept time, at its end
         self.safety_stop = False         # it ended on trouble, not on its plan's own end (deaths, potions, gear, HP...)
         self.expected_end = False        # ... though it ended as it was meant to (drop time, the day, a player asked)
+        # something failed for a reason of its own (what was done after the farming, a step of a
+        # Triggers run): an alarm even when the run ended as it was meant to
+        self.trouble = False
         self.stage = ""                  # "after" once the After farming list is under way (kept with the run's place)
         self.after_done: list[str] = []  # the After farming steps that are over, in order (kept with the place)
         self.carried_in_after = False    # carried on from inside the After list: no farming, only what is left of it
@@ -376,6 +379,7 @@ class Run(threading.Thread):
         except triggers.TriggerFailed as e:
             reason = str(e)
             self.failed = True
+            self.expected_end = expected_stop(e)    # (the day's stop cut a step that must succeed)
         except WrongCharacter as e:
             # nothing more in this game: its character isn't ours (no guarding, no end place, no
             # carrying on later, no opening the game again)
@@ -386,8 +390,7 @@ class Run(threading.Thread):
             self.log(reason, speak=True)
         except Stopped as e:
             self.safety_stop = not getattr(e, "plan_rule", False)
-            self.expected_end = (isinstance(e, DayOver) or getattr(e, "normal_end", False) is True
-                                 or getattr(e, "asked", False) is True)
+            self.expected_end = expected_stop(e)
             self.end_kind = str(getattr(e, "chain_end", "") or "")
             held = bool(getattr(self.bot, "held_inside", False))     # waiting in a dungeon (dungeonhold)
             if not self.end_kind and (getattr(e, "stay", False) or getattr(e, "asked", False) or held):
@@ -443,15 +446,15 @@ class Run(threading.Thread):
             # an After step that had to work didn't: said and recorded, but farming did end by
             # itself, so the after-stop action (close the game, shut the PC down) still runs
             self.why = str(e)
-            self.failed = True
+            self.failed = self.trouble = True
             self.log(self.why, speak=True)
         except (Stopped, AgentError, OSError, ValueError) as e:
             self.why = str(e)
-            self.failed = not self.stop_event.is_set()
+            self.failed = self.trouble = not self.stop_event.is_set()
             self.ended_by_itself = False
         except Exception as e:
             self.why = self._crashed(e)
-            self.failed = True
+            self.failed = self.trouble = True
             self.ended_by_itself = False
         self.drop_spare = self._drop_spare()
 
@@ -1008,6 +1011,10 @@ class Run(threading.Thread):
         return words[0] if words and words[0] in stats.TOOLS else None
 
     # ---------------------------------------------------------------- running and stopping
+    def _step_trouble(self) -> None:
+        """A step of a Triggers run failed for a reason of its own."""
+        self.trouble = True
+
     def _play(self, bot: Bot) -> str | None:
         """The plan or script itself, then the end of a finished run. A reason when not "finished"."""
         self._out_of_danger_at_start(bot)
@@ -1016,8 +1023,11 @@ class Run(threading.Thread):
         if kind == "trigger":
             if not triggers.ticked(bot.p, self.text):
                 raise triggers.TriggerFailed(_("No enabled triggers are configured for this sequence."))
-            results = triggers.run_stage(bot, self.text, self.log, self.stop_event.is_set, self.farming_window)
+            results = triggers.run_stage(bot, self.text, self.log, self.stop_event.is_set, self.farming_window,
+                                         trouble=self._step_trouble)
             self.failed = any(not success for _job, success in results)
+            # every step left unfinished was cut by the day's stop or a player's call: as meant
+            self.expected_end = self.failed and not self.trouble
             self.ended_by_itself = not self.stop_event.is_set()
             return _("Trigger sequence completed with failures.") if self.failed else None
         if self.refused_start is not None:   # (before the script is taken: a place kept earlier stays)
@@ -1452,8 +1462,10 @@ class Run(threading.Thread):
         bot.day_gate()                  # one passed over on the way here still counts
         day_end, blocked = daily.plan(settings.load_app())
         if blocked:
-            raise Stopped(_("the day's farming is over - the drop time resets at {reset}; start again "
-                            "after that", reset=blocked))
+            over = Stopped(_("the day's farming is over - the drop time resets at {reset}; start again "
+                             "after that", reset=blocked))
+            over.normal_end = True      # the daily stop: nothing went wrong
+            raise over
         if day_end:
             bot.daily_stop_at = day_end.timestamp()
             bot.daily_reset = daily.reset_clock()

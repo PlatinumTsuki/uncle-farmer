@@ -80,7 +80,7 @@ class Stopped(Exception):
     chain_end: str  # for a character chain (Run.end_kind): "done" (nothing more today), "day_over",
     #                 "stuck" (it needs its player), "refused" (nothing of it could be farmed: not ticked)
     plan_rule: bool  # the run ended the way the plan said (its stop_when rule, the next level, every farm done): no trouble
-    normal_end: bool  # an expected end though no rule of the plan (the drop time used up): no alarm for it (gui alerts)
+    normal_end: bool  # an expected end though no rule of the plan (the drop time used up, a player's come): no alarm
     drop_kept: bool  # not started for the drop time the player keeps: the chores still done keep out of the secret room
     stuck_in_zone: bool  # couldn't get out of a danger zone: the player takes over, nowhere else is walked to
     gear_broken: bool  # gear nothing can mend: the run ends, also from a trip that passes over its own failures
@@ -102,6 +102,12 @@ class DayOver(Stopped):
 
     def __init__(self, *args: object) -> None:
         super().__init__(*args, final=True)
+
+
+def expected_stop(e: Stopped) -> bool:
+    """A stop that is no trouble though no rule of the plan, so no alarm rings for it: the daily stop,
+    the drop time used up, a player's call."""
+    return isinstance(e, DayOver) or getattr(e, "normal_end", False) is True or getattr(e, "asked", False) is True
 
 
 class NoWay(Stopped):
