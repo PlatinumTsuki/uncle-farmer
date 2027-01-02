@@ -29,7 +29,7 @@
 
 **The field log records presses that came to nothing**
 
-- The field log now has a line when a skill pressed was not cast (cut by a hit, refused, target lost, page not turned), and for each dispel and free cast whether it went, to find out from a log what went wrong.
+- The field log now has a line when a skill pressed again and again was not cast (cut by a hit, refused, target lost), when a skill's page would not turn, and for each dispel, and each free cast pressed that way in a fight, whether it went, to find out from a log what went wrong. A skill pressed once (**Press a skill again and again** unticked) has no such line.
 
 **A dispel that never goes out is said** (untested in game)
 

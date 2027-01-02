@@ -3607,8 +3607,10 @@ before you send it. Send that one file instead of the two folders.
 
 The field log (`logs\field-<day>.jsonl`) also has a line for every skill cast: when, how many hits
 and critical hits, the damage, and the rage or combos before it, so a log tells how a class really
-fights. It also has a line for every press that came to nothing (cut by a hit, refused, the target
-lost or the skill page not turned), and for every dispel and free cast, whether it went. It also
+fights. It also has a line for a skill pressed again and again that was never cast (cut by a hit,
+refused or the target lost), for a skill page that would not turn, and for every dispel, and every
+free cast pressed that way in a fight, whether it went. A skill pressed once (**Press a skill again
+and again until the game casts it** unticked) has no line when the game refuses it. It also
 has a line for every monster skill that struck you or your pet (which monster, its
 skill, how far, the damage), and one for every walk that got stuck, with the last monster skill
 that struck you and how long before. Some monsters hold a character still for about 3 seconds
