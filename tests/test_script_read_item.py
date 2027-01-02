@@ -129,6 +129,17 @@ def again(r: script.Runner) -> tuple[Any, Any, Any]:
     return r.vars["a"], r.vars["b"], r.vars["c"]
 
 
+def test_the_old_sheet_given_back_when_the_game_doesnt_answer_is_not_the_card() -> None:
+    b = told(sheet(0, False, -1, age=2))
+    waited = b.ask_sheet
+
+    def slow(force: bool = False) -> Any:
+        b.clock.advance(2)                                  # ask_sheet's wait for an answer
+        return waited(force)
+    b.ask_sheet = slow                                      # type: ignore[method-assign]
+    assert card(b) == (-1, False, -1)
+
+
 def test_the_sheet_is_asked_for_at_most_every_ten_seconds() -> None:
     b = told(sheet(30, False, 600), sheet(30, False, 580))
     r = run(b, CARD)

@@ -1570,7 +1570,9 @@ class Runner:
             self.card_map, self.card_asked = here, clock.time()
             ask = getattr(b, "ask_sheet", None)
             got: Any = ask(force=True) if ask is not None else None
-            self.card_answered = jsonio.is_object(got)
+            # (with no answer ask_sheet gives the sheet it had: one a second old or more)
+            self.card_answered = jsonio.is_object(got) and got.get("age", 999) <= 0
+            got = got if self.card_answered else None
         else:
             got = b.me().get("sheet") if self.card_answered else None
         if not jsonio.is_object(got) or got.get("age", 999) > min(xpcard.FRESH, clock.time() - self.card_asked):
