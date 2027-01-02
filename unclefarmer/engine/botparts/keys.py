@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ...clock import clock_for
 from ...i18n import _
 from .. import combat
 from .base import (Stopped, agent_strike)
@@ -152,22 +153,33 @@ class KeysMixin(Parts):
     def page_two_key(self, k: str, ms: int = 60) -> bool:
         """A script's `key page2+j`: that skill key of the second page, the page that was up left as
         it was. Its slot when the agent takes 11-20 (agent 92); else the page is turned to 2, the key
-        pressed and the page turned back. False, with nothing pressed, when the page won't turn."""
+        pressed and the page turned back, also when Stop or an error cuts in. False, with nothing
+        pressed, when the page won't turn."""
         self.check()
         if self.agent_page_slots and self.press_slot(k):
             return True
         # (one book for both turns: each keeps the page it last read for a moment)
         book: combat.SkillBook = getattr(self, "skillbook", None) or combat.SkillBook(as_bot(self), quiet=True)
         up = book.page()
-        if not (up == 1 or book.flip_to(1)):
-            return False
-        self.switch_wait(k)
         try:
+            if not (up == 1 or book.flip_to(1)):
+                return False
+            self.switch_wait(k)
             self.tap_key(k.replace(combat.PAGE_TWO, ""), ms)
         finally:
             if up != 1:
-                book.flip_to(up)
+                self._turn_page_back(book, up)
         return True
+
+    def _turn_page_back(self, book: combat.SkillBook, up: int) -> None:
+        """The page a `key page2+` turned away from, up again. Its waits are not the bot's: Stop and
+        the daily stop would cut them short and leave page 2 up, where the plain attack keys of the
+        run's ending would press other skills."""
+        pause = clock_for(self).sleep
+        pause(0.15)              # a press made just now shows first
+        book.forget_page()
+        if book.page() != up and not book.flip_to(up, pause):
+            self.log(_("couldn't turn the skill page back: page 2 may still be up"), speak=True)
 
     def hold(self, k: str) -> None:
         self.wait_keys_free()

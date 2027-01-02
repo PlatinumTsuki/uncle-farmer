@@ -787,9 +787,13 @@ class SkillBook:
         self._page, self._page_at = (0 if p not in (0, 1) else p), now
         return self._page
 
-    def flip_to(self, want: int) -> bool:
+    def forget_page(self) -> None:
+        """The next page() reads the game, not the reading of a moment ago."""
+        self._page_at = 0.0
+
+    def flip_to(self, want: int, pause: Callable[[float], None] | None = None) -> bool:
         """The page key (W_ATTACK_PAGETURN, Caps Lock as shipped) until the game shows page want.
-        False if it can't."""
+        False if it can't. pause: how to wait for the page (the bot's sleep, which Stop cuts)."""
         if not self.can_flip:
             return False
         for _i in range(2):
@@ -803,7 +807,7 @@ class SkillBook:
                 self.can_flip = False   # an agent older than v8 (no Caps Lock key), or a key it can't send
                 self.b.log(_("can't switch the skill page yet ({why}); using the page that is up", why=r))
                 return False
-            self.b.sleep(0.15)
+            (pause or self.b.sleep)(0.15)
         return self.page() == want
 
     def by_slot(self, page: int) -> bool:

@@ -25,6 +25,7 @@ def shipped_keys(monkeypatch: pytest.MonkeyPatch) -> None:
 
 class Keys(Presser):
     page_two_key = KeysMixin.page_two_key
+    _turn_page_back = KeysMixin._turn_page_back
 
 
 def setup(clock: Clock, *, page_slots: bool = True, by_slot: bool = True, up: int = 0,
@@ -104,6 +105,52 @@ def test_the_page_turns_back_when_the_key_fails(clock: Clock) -> None:
     with pytest.raises(Stopped):
         runner_less(bot, "key page2+j")
     assert game.up == 0
+
+
+def test_stop_during_the_turn_to_page_two_turns_it_back(clock: Clock) -> None:
+    game, bot = setup(clock, by_slot=False)
+    real = bot.sleep
+
+    def sleep(seconds: float) -> None:
+        if game.up == 1:                                    # the pause right after Caps Lock
+            raise Stopped("stopped", final=True)
+        real(seconds)
+    bot.sleep = sleep                                       # type: ignore[method-assign]
+    with pytest.raises(Stopped, match="stopped"):
+        runner_less(bot, "key page2+j")
+    assert game.keys_sent() == ["key capslock 60", "key capslock 60"] and game.up == 0
+
+
+def test_stop_while_waiting_to_press_turns_the_page_back(clock: Clock) -> None:
+    game, bot = setup(clock, by_slot=False)
+
+    def switch_wait(k: str) -> None:
+        raise Stopped("stopped", final=True)
+    bot.switch_wait = switch_wait                           # type: ignore[method-assign]
+    with pytest.raises(Stopped):
+        runner_less(bot, "key page2+j")
+    assert game.up == 0 and "key j 60" not in game.sent
+
+
+def test_a_page_that_wont_turn_back_is_said(clock: Clock) -> None:
+    game, bot = setup(clock, by_slot=False)
+    real = game.send
+
+    def send(line: str) -> str:
+        if line == "key capslock 60" and game.up == 1:
+            game.sent.append(line)
+            return "error: no"
+        return real(line)
+    game.send = send                                        # type: ignore[method-assign]
+    runner_less(bot, "key page2+j")
+    assert game.up == 1 and any("page 2 may still be up" in line for line in bot.lines)
+
+
+def test_nothing_is_said_when_the_page_never_turned(clock: Clock) -> None:
+    game, bot = setup(clock, by_slot=False, turns=False)
+    with pytest.raises(Stopped):
+        runner_less(bot, "key page2+j")
+    assert not any("may still be up" in line for line in bot.lines)
 
 
 @pytest.mark.parametrize("line", ["key page2", "key page2+", "key page2+page2+j", "key j+page2", "key page2+alt",
