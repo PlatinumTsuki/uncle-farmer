@@ -1043,7 +1043,7 @@ The skill keys and talents are read at the first fight, and again after a pause:
 
 Long-lasting buffs, such as Strong-Arm Aura, Battle Cry, and Requiem, are kept active. The bot casts them again when they expire or when the game reports that they have been removed.
 
-Shorter buffs, such as Bull's Eye, are used to prepare for difficult fights and fights against groups of monsters. Some classes keep theirs up in every fight, such as an Elf's Scorch or a Mage's Winter Horn.
+Shorter buffs, such as Bull's Eye, are used to prepare for difficult fights and fights against groups of monsters. Some classes keep theirs up in every fight, such as an Elf's Scorch or a Mage's Winter Horn and Ice Shield.
 
 **Removing debuffs**
 
@@ -1089,7 +1089,7 @@ Here are some examples:
 - **Spiritual Concentration:** After a critical hit, uses the Sorceress's biggest attack for a few seconds (not a damage over time, which lasts far longer than those seconds).
 - **Powerful Leap Attack:** Starts with Leap Slash, then immediately uses the next skill. The global cooldown is halved.
 - **Ice Finger:** Uses Aqua Jet, then Ice Arrow to condense the target, followed by Ice Lance for three times its normal damage.
-- **Ice combos without a talent:** Uses Ice Lance immediately after Frost Nova freezes the target. It also uses Ice Arrow instead of Magic Sphere just before Ice Lance is ready, because Ice Spikes increase Ice Lance's damage (see **The Mage**).
+- **Ice combos without a talent:** Uses Ice Lance immediately after Frost Nova freezes the target. It also uses Ice Arrow instead of Magic Sphere to open on an untouched monster far off, and just before Ice Lance is ready, because Ice Spikes increase Ice Lance's damage (see **The Mage**).
 - **Freezing Cold:** Uses Ice Storm with its shorter cooldown.
 - **Enhanced Explosion:** Applies Corrosion Spell to the target, then uses Skeleton Explosion, which always critically hits that target.
 - **Divine Whip:** Keeps Mind Whip active on the target and uses Divine Nova while it is active.
@@ -1111,13 +1111,15 @@ The Elf's Pyroblast and Blazing Storm are channelled skills that only the Blazin
 Left on **Auto**, a Mage's skills go like this:
 
 - **Ice Lance** whenever it is ready. It does three times its damage to a monster Frost Nova froze.
-- **Ice Arrow** takes Magic Sphere's place only to build an Ice Spike just before Ice Lance is ready: never without Ice Lance on a skill key, and never at five Ice Spikes (read with the accumulation-points key, **T**) unless you have Ice Finger. Whether its channel adds to the global cooldown is not measured yet.
-- **Frost Nova** also freezes two or more monsters striking you when an Ice Arrow would come right after it and they would break it, however far your target stands, except when a boss is among them.
+- **Ice Arrow** opens on a monster nothing has touched, at least 6 steps away, while nothing strikes you; Ice Lance follows. Otherwise it takes Magic Sphere's place only to build an Ice Spike just before Ice Lance is ready, since its 1.5-second channel comes before the global cooldown and an arrow takes twice a sphere's time. It is never used without Ice Lance on a skill key.
+- Ice Spikes are yours, and stay until an Ice Lance uses them up. At five, Ice Lance goes first and no arrow is used, unless you have Ice Finger. Once enough arrows have hit, the bot reads them with the accumulation-points key, **T**.
+- A hit breaks the arrow's channel, unless your **Ice Shield** holds. While a monster strikes you, the arrow is used only under the shield: one the bot saw you cast less than 30 seconds ago, with no HP lost since (the shield takes the damage until it is used up).
+- **Frost Nova** also freezes two or more monsters striking you without a shield when an Ice Arrow would come right after it, however far your target stands, except when a boss is among them.
+- **Ice Shield** goes up when a fight starts, again whenever it is ready while you fight, and at once when walking off from a boss.
 - **Winter Horn** and **Cold Winter** go in every fight. In a dungeon, Winter Horn waits for a strong monster, a boss or a group of three.
-- **Ice Shield** goes up when a monster strikes you, and at once when walking off from a boss.
 - **Ice Barrier**, which lets you neither attack, move nor cast, is only the very last thing, under 25% HP (see the shields above). The bot never takes it off. Set it to **never** if you don't want it.
-- The game may not say when Ice Shield, Cold Winter or Winter Horn are cast, so the bot presses each once and then waits for its cooldown. Ice Shield is pressed again a few seconds later when your HP keeps falling, and before a teleport. A skill pressed while a monster's stun holds you, or without the mana for it, is not counted as cast.
-- **Blizzard**'s casting range is not known yet: it is used when your target is within 10 yards.
+- **Blizzard** is cast on a target up to 16 steps away; its ice falls 10 yards round it. It is not a channel, nor is Aqua Jet: you can walk while they go on.
+- The game sends no report of Cold Winter, Ice Barrier, Ice Shield, Retract the Barrier or Blizzard: the bot knows them by the sound the game plays. With an older agent, which can't hear sounds, Ice Shield, Cold Winter and Blizzard are pressed once and left to their cooldown (Ice Shield again a few seconds later when your HP keeps falling), and the arrow is never used while you are struck.
 
 ### The Assassin
 

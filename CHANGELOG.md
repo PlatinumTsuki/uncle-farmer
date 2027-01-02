@@ -2,14 +2,16 @@
 
 ## Unreleased
 
-**The Mage's own way of fighting** (untested in game)
+**The Mage's own way of fighting** (its sounds, ranges and timings measured in game; not yet played by the bot)
 
 - The Mage has a profile of its own, as the Elf and the other studied classes do.
-- **Ice Arrow** no longer takes the place of every Magic Sphere: it goes just before an Ice Lance is ready, never without Ice Lance on a skill key, and never at five Ice Spikes unless Ice Finger is activated. The spikes are read with the accumulation-points key, once enough arrows have hit to build five.
+- **Ice Arrow** no longer takes the place of every Magic Sphere: it opens on an untouched monster far off (Ice Lance follows), else goes just before an Ice Lance is ready, never without Ice Lance on a skill key, and at five Ice Spikes only with Ice Finger. The bot counts the spikes (an Ice Lance uses them up) and reads them with the accumulation-points key once enough arrows have hit to build five.
 - The bot no longer takes every Ice Lance for a freeze, which could start an Ice Arrow into a monster's swing.
 - **Frost Nova** now does freeze the monsters striking you to protect an Ice Arrow that would follow it, even when your target stands farther off, and not against a boss.
-- **Ice Shield** goes up as soon as a monster strikes you, and when walking off from a boss. **Winter Horn** is used in every fight (in a dungeon, for a hard one), and named when it is on no key.
-- The game may not say when Ice Shield, Cold Winter or Winter Horn are cast: each is pressed once and left to its cooldown, instead of over and over, and Ice Shield goes again when your HP keeps falling. Preparing a keyboard profile says when the game didn't confirm one, and goes on.
+- **Ice Shield** is kept up in fights (raised as one starts and again whenever it is ready), and when walking off from a boss. While a monster strikes you, Ice Arrow is used only under a shield no HP was lost through. **Winter Horn** is used in every fight (in a dungeon, for a hard one), and named when it is on no key.
+- Cold Winter, Ice Barrier, Ice Shield, Retract the Barrier and Blizzard are now confirmed by the sound the game plays, as it sends no report of them. With an older agent, Ice Shield, Cold Winter and Blizzard are pressed once and left to their cooldown.
+- **Blizzard** is cast on targets up to 16 steps away, not 10.
+- A channel that a talent makes faster no longer makes the bot press too early, and with the press burst off, nothing else is pressed while Ice Arrow is channelled.
 
 **Skills of page 2 without turning the page** (untested in game)
 
