@@ -42,6 +42,8 @@ SAVE_EVERY = 20.0                   # seconds between two saves of a run's place
 COUNTDOWN = 10                      # seconds the offer to carry on waits before it does
 RESTARTS = "_game_restarts.json"    # in the profiles folder: how often each character's game was opened again
 RESTARTS_MOST = 3                   # ... at most this many times a game day: a game that keeps failing is left
+SCRIPT_RESTARTS = "_script_restarts.json"   # in the profiles folder: the restart_game lines of the game day
+SCRIPT_RESTARTS_DEFAULT, SCRIPT_RESTARTS_MOST = 3, 5    # restart_game's max: by default, and the most it takes
 # Lines that only set how the run goes or ends: run again on the way to the saved line, since
 # skipping them would lose a time limit, the end place or the drop time kept.
 KEPT = frozenset({"stop_when", "end_at", "keep_drop", "keep_level", "triggers", "sound_watch", "sound_mute",
@@ -163,6 +165,28 @@ def note_restart(key: str, day: str | None = None) -> int:
         except OSError:
             pass
     return count
+
+
+def take_script_restart(key: str, most: int, day: str | None = None) -> int | None:
+    """One more restart_game of this character today, counted before the game is closed: how many there
+    are today with this one, or None when `most` were had already (nothing counted). OSError when it
+    can't be counted (the file unreadable or not writable): an uncounted restart could repeat for ever.
+    Apart from the restarts of lost games (note_restart)."""
+    today = day or daily.game_day()
+    path = os.path.join(paths.PROFILES, SCRIPT_RESTARTS)
+    with _lock:
+        got = _to_write(path)
+        if got is None:
+            raise OSError("%s can't be read" % SCRIPT_RESTARTS)
+        row = got.get(key)
+        count = row.get("count") if row is not None and row.get("day") == today else 0
+        count = count if isinstance(count, int) else 0
+        if count >= most:
+            return None
+        every = {k: v for k, v in got.items() if v.get("day") == today}
+        every[key] = {"day": today, "count": count + 1}
+        jsonio.save(path, every, indent=1)
+    return count + 1
 
 
 def _frame(saved: dict[str, Any]) -> dict[str, Any]:

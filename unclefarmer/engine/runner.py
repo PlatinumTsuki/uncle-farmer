@@ -25,7 +25,7 @@ from ..link import agents, AgentError, AgentLink, server_name
 from . import (activities, bossrange, chain, chores, deadserver, freewalk, hazards, keyboard, keyslots, medals, poisonmap,
                restarts, resume, smith, takeback, talents, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import AGENT_SHEET, DayOver, GameBroken, GameLost, WrongCharacter, expected_stop
+from .botparts.base import AGENT_SHEET, DayOver, GameBroken, GameLost, RestartGame, WrongCharacter, expected_stop
 from .botparts.parts import Sighting, Where
 from .script import Runner, ScriptError, parse
 
@@ -180,6 +180,10 @@ class Run(threading.Thread):
         self.asked_from: int | None = None
         self.before_places: dict[str, Any] = {}   # the Before farming list's steps, for a run opened again
         self.game_lost = False       # the game closed, froze or lost our character for good
+        # restart_game: the run ended for the window to close the game, open it again and start it anew
+        self.restart_asked = False
+        self.restart_row: dict[str, Any] | None = None     # ... the place it starts from: its first line
+        self.restart_count = (0, 0)                        # ... (this one of the day, at most this many)
         self.lost_connection = False  # ... through its connection to the server (GameLost connection)
         self.link_silent = False      # ... or our own link to the game did: the game itself may be fine
         self.login_refused = 0        # ... the server's reason when no login is to be tried (GameLost refused)
@@ -388,6 +392,9 @@ class Run(threading.Thread):
             self.other_character = True
             self.end_kind = "player"         # the player's own character came in: the game is theirs
             self.log(reason, speak=True)
+        except RestartGame as e:
+            reason = str(e)
+            self.restart_asked = True        # the window closes the game and starts the script again
         except Stopped as e:
             self.safety_stop = not getattr(e, "plan_rule", False)
             self.expected_end = expected_stop(e)
@@ -1038,6 +1045,7 @@ class Run(threading.Thread):
             text = dungeon.script(dungeon.config(bot.p))  # preserve the tool's saved ending place too
         script = Runner(bot, text)          # read first: a script that doesn't parse does nothing
         script.main_run = True              # (a run that could farm nothing of it stops as refused)
+        script.restart_hook = self.allow_restart
         self._take_place(script)
         if self.carried_in_after:
             # cut off inside the After farming list: the farming and the way to its end were done, only
@@ -1580,6 +1588,38 @@ class Run(threading.Thread):
             self.guard(self.bot)      # a bug is no reason to stand still while monsters hit us
         return reason
 
+    # ---------------------------------------------------------------- restart_game
+    def allow_restart(self, most: int) -> str:
+        """restart_game: "" and counted (today's restarts of this character, at most `most`) when this run
+        may end for its game to be closed and opened again; else why not."""
+        if not self.keeps_place():
+            return _("only a plan or a script can")
+        if self.in_chain or self.in_transfer:
+            return _("not in a character chain or an arnebia transfer")
+        if not settings.load_app().get("restart_lost_games", True):
+            return _("opening a game again is unticked in File, Settings")
+        key = self.profile
+        if not key or not any(settings.same_character(known, key)
+                              for known, _email in settings.automatic_login_profiles()):
+            return _("the bot can't log in to this character by itself: log in to it once by hand")
+        try:
+            count = resume.take_script_restart(key, most)
+        except OSError as e:
+            return _("today's restarts couldn't be counted: {err}", err=e)
+        if count is None:
+            return _("the limit of {n} for today is reached", n=most)
+        self.restart_count = (count, most)
+        return ""
+
+    def _restart_place(self) -> dict[str, Any]:
+        """The place restart_game leaves: the script from its first line, with what the run keeps (where
+        it started, its bag, the Before farming list done, its results) and the schedule that started it."""
+        row = self._row_of({"path": [], "vars": {}, "minutes": 0.0, "kills": 0}, False)
+        row["restart"] = True
+        if self.schedule is not None:
+            row["schedule"] = list(self.schedule)
+        return row
+
     # ---------------------------------------------------------------- the run's place
     def chain_gathering(self) -> bool:
         return getattr(self, "in_chain", False) and (getattr(self, "kind", ""), self.title) == chain.GATHERING
@@ -1627,6 +1667,8 @@ class Run(threading.Thread):
         if self.carried_in_on_stop:
             self.log(_("carrying on the end of {what}: only the steps after farming are left", what=self.title),
                      speak=True)
+        elif row.get("restart"):
+            self.log(_("{what} starts again from its first line, its game restarted", what=self.title), speak=True)
         else:
             self.log(_("carrying on the interrupted run of {what}", what=self.title), speak=True)
 
@@ -1784,6 +1826,14 @@ class Run(threading.Thread):
                 return
             self.place_done = True
         if self.script is None:
+            return
+        if self.restart_asked and self.profile and not self.stop_event.is_set():
+            # kept too should Uncle Farmer close meanwhile: its next start offers to start it again
+            try:
+                self.restart_row = self._restart_place()
+                resume.save(self.profile, self.restart_row)
+            except Exception as e:
+                carry_on(e, "keeping the place restart_game starts from")
             return
         keep = ((self.game_lost or self.app_closing) and not self.ended_by_itself
                 and self.login_refused not in takeback.BANNED)

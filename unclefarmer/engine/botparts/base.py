@@ -156,6 +156,15 @@ class PausedUnread(Exception):
     pause, or log the character back in while the player has the game or the run has ended."""
 
 
+class RestartGame(Stopped):
+    """A script's restart_game line: the run ends here, without on_stop, the walk to an end place or
+    anything done after farming; the window closes the game, opens it again and starts the script
+    again from its first line (gui/mainparts/carryon.py)."""
+
+    def __init__(self, *args: object) -> None:
+        super().__init__(*args, final=True)
+
+
 class WrongCharacter(Stopped):
     """Another character is in the run's game now (switched to by hand in the same game, an account
     holding several characters): the run ends at once, rather than farming as the wrong character,

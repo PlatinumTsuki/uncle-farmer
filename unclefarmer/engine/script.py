@@ -128,6 +128,13 @@ before.
     hearthstone                      go home: press your hearthstone key, check the map changed, retry
     stop_when <condition> [: message]   from here on, end the run as soon as the condition is true
     stop [message]                   end the run
+    restart_game [max=N]             close the game, open it again, log in and run this script again
+                                     from its first line, at most N times a game day for the character
+                                     (1 to 5, 3 without max). Needs "Open the game again" ticked in
+                                     File, Settings. Refused, with the reason, and the script goes on:
+                                     in a dungeon or wedding hall, under attack, in on_stop, a Before or
+                                     After farming step, a character chain or an arnebia transfer, or
+                                     when the bot can't log in to the character by itself
     repeat [N] ... end               N times, or forever
     while <condition> ... end
     if <condition> ... elif <condition> ... else ... end
@@ -181,10 +188,11 @@ from ..keynames import key_ok
 from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
-from . import (activities, bosses, chores, combat, constructionscan, dungeon, follow, keyboard, market, menus,
-               poisonmap, readouts, restarts, resume, survey, textwait, transfer, teamlead, town, triggers, xpcard)
+from . import (activities, bosses, chores, combat, constructionscan, dungeon, dungeonhold, follow, keyboard,
+               market, menus, poisonmap, readouts, restarts, resume, survey, textwait, transfer, teamlead, town,
+               triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import DayOver, FarmRefused, GameBroken, GameLost, WrongCharacter
+from .botparts.base import DayOver, FarmRefused, GameBroken, GameLost, RestartGame, WrongCharacter
 from .botparts.keys import game_attack_keys
 from collections.abc import Callable, Mapping
 
@@ -202,11 +210,11 @@ BLOCKS = ("repeat", "while", "if", "sub", "on_stop")
 MOVE_NOBODY = frozenset({"login", "end_at", "triggers", "keep_drop", "keep_level", "set", "say", "chat", "wait",
                          "read_menu", "read_item",
                          "wait_until", "wait_text", "stop_when", "sound_watch", "sound_mute", "sound_wait", "heal",
-                         "call", "break", "stop", "elif", "else", "end", keyboard.COMMAND}) | frozenset(BLOCKS)
+                         "call", "break", "stop", "restart_game", "elif", "else", "end", keyboard.COMMAND}) | frozenset(BLOCKS)
 END_WORDS = ("start", "safe", "hearthstone", "here")
 COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "read_menu", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "craft_equipment", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "buy_collection", "market", "transfer", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
             "stop_when", "stop", "break", "call", "elif", "else", "end",
-            "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND, "chat", "use", "read_item", "wait_until", "wait_text") + BLOCKS
+            "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND, "chat", "use", "read_item", "wait_until", "wait_text", "restart_game") + BLOCKS
 FARM_OPTIONS = ("map", "minutes", "kills", "patrol", "area", "points", "nogo", "only", "skip", "elites", "bosses", "until")
 MOST_POINTS = 10          # a farm's own patrol points (patrol=points)
 VARIABLES = ("hp", "maxhp", "hp_pct", "mp", "maxmp", "mp_pct", "level", "map", "map_name", "x", "y",
@@ -1008,6 +1016,20 @@ def _prep_construction_scan(node: Node, rest: str, n: int):
             node.opts[word] = got[word] == "yes"
 
 
+def _prep_restart_game(node: Node, rest: str, n: int):
+    """restart_game [max=N]: N restarts at most this game day."""
+    word = rest.strip().lower()
+    most = resume.SCRIPT_RESTARTS_DEFAULT
+    if word:
+        head, eq, value = word.partition("=")
+        got = numerals.to_int(value.strip()) if eq and head.strip() == "max" else None
+        if got is None or not 1 <= got <= resume.SCRIPT_RESTARTS_MOST:
+            raise ScriptError(n, _("write it as: restart_game  or  restart_game max=N, N from 1 to {most}",
+                                   most=resume.SCRIPT_RESTARTS_MOST))
+        most = got
+    node.opts["max"] = most
+
+
 def _prep_sell_collection(node: Node, rest: str, n: int):
     w = rest.strip().lower()
     kinds = tuple(town.COLLECTION_BUYERS)
@@ -1401,6 +1423,7 @@ PREPARE = {
     "login": _prep_login,
     "restock": _prep_nothing, "sell_shards": _prep_nothing, "clean_bag": _prep_nothing,
     "update_shard_prices": _prep_nothing, "store_items": _prep_nothing, "heal": _prep_nothing,
+    "restart_game": _prep_restart_game,
     "hearthstone": _prep_nothing, "manage_team": _prep_nothing, "break": _prep_nothing, "on_stop": _prep_nothing,
     keyboard.COMMAND: _prep_keyboard_profile,
     "while": _prep_condition, "if": _prep_condition, "repeat": _prep_repeat, "set": _prep_set,
@@ -1445,6 +1468,9 @@ class Runner:
     # Class attributes: a bare Runner has them.
     listens = False
     lines_from: textwait.Mark | None = None
+    # restart_game: the run's answer (Run.allow_restart, set for the run's own script only): "" when the
+    # restart is counted and goes ahead, else why not
+    restart_hook: Callable[[int], str] | None = None
 
     def __init__(self, bot: Bot, text: str):
         self.bot = bot
@@ -1456,6 +1482,7 @@ class Runner:
                                          text_received=False, text_line="", text_channel="",
                                          line_found=False, line_text="", line_number=-1,
                                          item_found=False, item_text="")
+        self.restart_said: set[str] = set()          # refusals of restart_game said already
         self.chatted: collections.deque[str] = collections.deque(maxlen=50)    # chat's lines, for wait_text
         self.listens = _has_command([*self.main, *self.on_stop, *(n for s in self.subs.values() for n in s)],
                                     "wait_text")
@@ -1751,8 +1778,8 @@ class Runner:
         except _End as e:
             self._lines_over(None, self.reached)
             self.bot.log(str(e) or _("script stopped itself"))
-        except (GameLost, WrongCharacter):
-            raise                 # no on_stop: the game is gone, or another character is in it
+        except (GameLost, WrongCharacter, RestartGame):
+            raise                 # no on_stop: the game is gone or restarted, or another character is in it
         except Stopped as e:
             if self.bot.stop_event.is_set() or getattr(e, "stuck_in_zone", False):
                 raise                 # (stuck in a danger zone: no on_stop walks the character about)
@@ -2057,6 +2084,31 @@ class Runner:
 
     def _do_stop(self, node: Node, b: Bot, o: dict[str, Any]):
         raise _End(node.args)
+
+    def _do_restart_game(self, node: Node, b: Bot, o: dict[str, Any]):
+        """restart_game: the run ends to be started again in a game opened anew (RestartGame); refused,
+        the line says why, once for each reason, and the script goes on."""
+        why = self._no_restart(b)
+        if not why:
+            hook = self.restart_hook           # (the run's: its settings, account and today's count)
+            why = _("only a plan or a script can") if hook is None else hook(o["max"])
+        if not why:
+            raise RestartGame(_("restarting the game, as the script asked"))
+        if why not in self.restart_said:
+            self.restart_said.add(why)
+            b.log(_("line {n}: the game isn't restarted: {why}", n=node.line, why=why), speak=True)
+
+    def _no_restart(self, b: Bot) -> str:
+        """Why the place in the script, or where the character is, rules a restart out; "" when not."""
+        if self.ending is not None:
+            return _("not from on_stop")
+        if not self.main_run:
+            return _("only the run's own script can, not a Before or After farming step")
+        if dungeonhold.kept(b.map_id()):
+            return _("this is a dungeon or a wedding hall")
+        if b.fresh_attackers():
+            return _("something is attacking")
+        return ""
 
     def _do_sound_watch(self, node: Node, b: Bot, o: dict[str, Any]):
         try:

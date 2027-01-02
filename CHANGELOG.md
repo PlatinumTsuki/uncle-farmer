@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**A script can restart its game** (untested in game)
+
+- A new command, `restart_game`: the game closes, is opened again and logged in to, and the script starts over from its first line; 3 times a game day for a character at most (`max=` 1 to 5). It is refused, with the reason, in a dungeon, under attack, in `on_stop`, a Before or After farming step, a chain or a transfer.
+
 **Favorite plans and scripts** (untested in game)
 
 - In the Plans list's menu, **Set as favorite 1, 2, 3**; **Run, Start favorite** then starts it on the selected game, with a key of your own from File, Keyboard shortcuts if you like.

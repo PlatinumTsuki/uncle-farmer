@@ -397,6 +397,25 @@ For example:
 
 The message is optional. This command ends the run immediately and moves on to the run's ending behavior.
 
+### Closing the game and starting again
+
+A script can close its game, open it again, log in and start itself over, for a game that has grown slow after many hours, for example.
+
+    restart_game
+    restart_game max=<N>
+
+The game closes as with its close button, a new one is opened and logged in to, and the script runs again **from its first line**: its own values, the counts of each farm (`farm minutes=`, `kills=`) and `keep_drop` start again. What the run keeps carries over: where it started, what was already in your bag, the **Before farming** list (not done again) and its results, which are added up. Nothing of the end is done first: no `on_stop`, no **After farming** list, no walk to an end place. A scheduled run stays that schedule's run.
+
+So that a script can't restart for ever, a character gets 3 restarts per game day by default; `max=` allows 1 to 5 (the count is shared by all `restart_game` lines). These are apart from the restarts of a lost game. It needs **Open the game again** ticked in **File → Settings → Farming day**, and an account the bot can log in to by itself.
+
+The line is passed over, with the reason said once, and the script goes on: in a dungeon or a wedding hall, while something is attacking, in `on_stop`, in a Before or After farming step, in a character chain or an Arnebia transfer, when the setting is off, when the account isn't known, or when the day's limit is reached. **Stop** or **Stop every bot** while the game is closing keeps it closed.
+
+A `restart_game` line outside any condition runs again each time the script starts over, until the limit is reached. Put it behind a condition of your own, for example:
+
+    if minutes >= 240
+      restart_game
+    end
+
 ### Choosing where the run ends
 
 Use `end_at` to decide where your character should go when the run finishes.
@@ -1626,6 +1645,7 @@ A script that mutes for its whole run:
 
     stop_when <condition> [: message]
     stop [message]
+    restart_game [max=<N>]
     on_stop ... end
     end_at start|safe|hearthstone|here|<map> [at x,y]
     keep_drop <minutes>

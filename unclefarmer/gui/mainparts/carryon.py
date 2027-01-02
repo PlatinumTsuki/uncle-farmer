@@ -447,7 +447,10 @@ class CarryOnMixin(FrameParts):
                 _back_into(self).pop(key, None)
                 return None              # already going again (started by hand)
             return _("its game is busy with {what}", what=busy.title)
-        answer = self.start(pid, item, remote=True, profile=key, resume_row=row)
+        mark: Any = row.get("schedule")       # restart_game of a scheduled run: still that occurrence's
+        scheduled: dict[str, Any] = ({"schedule_mark": (str(mark[0]), str(mark[1]))}
+                                     if isinstance(mark, list) and len(mark) == 2 else {})
+        answer = self.start(pid, item, remote=True, profile=key, resume_row=row, **scheduled)
         run = self.runs.get(pid)
         if run is None or run.title != item[1]:
             return answer or _("it didn't start")
@@ -461,7 +464,11 @@ class CarryOnMixin(FrameParts):
         run carries on where it was - at most resume.RESTARTS_MOST times a game day per character,
         and only with the setting on. A game that is back on line by itself, or answers again after our link
         to it went silent, is carried on in as it is, and counts for none of those. Never after Stop or when
-        Uncle Farmer is closing."""
+        Uncle Farmer is closing. A script's restart_game (run.restart_asked) is not a lost game: its own
+        way (_restart_for_script), counted by its own limit."""
+        if getattr(run, "restart_asked", False):
+            self._restart_for_script(run)
+            return
         if self.destroyed or not getattr(run, "game_lost", False) or run.app_closing:
             return
         gather = run.chain_gathering()
@@ -498,6 +505,45 @@ class CarryOnMixin(FrameParts):
             self._look_at_silent_game(run, key, item)
             return
         _open_again(self, run, key, item)
+
+    def _restart_for_script(self, run: Run) -> None:
+        """A script's restart_game: its game is closed as by its close button, a game is opened and
+        logged in to, and the script starts again from its first line. Stop every bot keeps it closed,
+        and Uncle Farmer closing leaves the place for its next start."""
+        key, row = run.profile, run.restart_row
+        item: Item = (run.kind, run.title)
+        if self.destroyed or run.app_closing:
+            return
+        if not key or row is None or run.stop_event.is_set() or run.pid in self.killing_games:
+            if key:
+                _forget_place(key, item)
+            return
+        name = settings.profile_display(key)
+        if item not in self.items:
+            _say_gone(self, item, key)
+            _forget_place(key, item)
+            return
+        count, most = run.restart_count
+        self.say(_("{name}: closing the game and opening it again, as the script asked ({n} of {most} today). "
+                   "Stop every bot (Ctrl+Shift+S) keeps it closed.", name=name, n=count, most=most), event=True)
+        _closing(self).add(key)        # Stop every bot cancels it while the game is being closed
+        _closing_items(self)[key] = item
+
+        def then(left: list[int]) -> None:
+            if self.destroyed or key not in _closing(self):
+                return                  # cancelled meanwhile (Stop every bot)
+            _closing(self).discard(key)
+            if run.pid in left:
+                _forget_place(key, item)
+                self.say(_("{name}'s game wouldn't close, so {what} isn't started again.", name=name,
+                           what=self.item_label(item)), event=True)
+                return
+            self.refresh_games()
+            self.carry_on([(key, row, item)], ours_only=True)
+        if run.pid in {pid for pid, _folder in gameinstall.running_games()}:
+            agentfix.close_then([run.pid], then)
+        else:
+            then([])
 
     def _look_at_silent_game(self, run: Run, key: str, item: Item) -> None:
         """Our link to this run's game went silent: before the game is closed, a new one is tried. The
