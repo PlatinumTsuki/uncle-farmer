@@ -22,7 +22,7 @@ TOOLS_MENU = [
     "Restock now", "Update shard prices", "Sound Silencer", "Keyboard Manager"]
 CHARACTER_MENU = ["Settings", "Bag and supplies", "Scan now", "Another character", "Export character settings",
                   "Import character settings"]
-RUN_MENU = ["Start", "Stop", "Pause or go on", "Stop every bot", "Walk to a dungeon or map", "Schedules",
+RUN_MENU = ["Start", "Start favorite 1", "Start favorite 2", "Start favorite 3", "Stop", "Pause or go on", "Stop every bot", "Walk to a dungeon or map", "Schedules",
             "Autopilot: the whole day", "Character chain", "Disabled items", "Results", "Speak the results"]
 
 
@@ -89,7 +89,7 @@ for _name in ("open_tool", "sell_collection_now", "sell_shards_now", "clean_bag_
               "restock_now", "update_shard_prices_now", "edit_profile", "edit_bag", "scan_now",
               "edit_other_profile", "export_character_settings", "import_character_settings", "start_from_tab", "stop",
               "toggle_pause", "stop_all", "walk", "open_schedules", "open_disabled", "show_results", "speak_results",
-              "go_tab", "open_chat", "open_silencer", "open_market", "open_construction_scan"):
+              "go_tab", "open_chat", "open_silencer", "open_market", "open_construction_scan", "start_favorite"):
     setattr(MenuFrame, _name, command_spy(_name))
 
 
@@ -156,6 +156,8 @@ def test_three_context_groups_and_the_force_close_command_and_no_standalone_dupl
     ("run_stop", "stop", ()), ("run_pause", "toggle_pause", ()), ("run_stop_all", "stop_all", ()),
     ("run_walk", "walk", ()), ("run_schedules", "open_schedules", ()), ("run_disabled", "open_disabled", ()),
     ("run_results", "show_results", ()), ("run_speak_results", "speak_results", ()),
+    ("run_favorite1", "start_favorite", (1,)), ("run_favorite2", "start_favorite", (2,)),
+    ("run_favorite3", "start_favorite", (3,)),
 ])
 def test_each_moved_command_calls_its_original_handler(frame: Any, key: str, handler: str, args: tuple[str, ...]) -> None:
     if key in ("run_stop", "run_pause", "run_stop_all"):

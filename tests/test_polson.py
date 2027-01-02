@@ -1537,6 +1537,7 @@ def test_getting_unstuck_on_the_way_to_a_planned_door_never_takes_the_polson_one
             self.fake = Fake(WILDS, 312, 297, [_on_beast() if on else _beast()])
             self.a, self.clock = self.fake.a, self.fake.clock                   # type: ignore[assignment]
             self.stuck_in_a_row = 0
+            self.p: dict[str, Any] = {}                 # (no travel box ticked)
             self.taken: list[int] = []
 
         def map_id(self) -> int:
