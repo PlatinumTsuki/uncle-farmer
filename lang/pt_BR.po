@@ -15165,6 +15165,9 @@ msgid ""
 msgstr ""
 "{skill} não aumentou os PV de {pet} em {n} tentativas seguidas — pode estar atingindo você. Usando poções de mascote por {minutes} minutos; depois, tentar {skill} novamente"
 
+msgid "{skill} doesn't go out: check its key and your mana"
+msgstr "{skill} não sai: confira a tecla e o seu mana"
+
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} não lista {place} para este personagem"
 

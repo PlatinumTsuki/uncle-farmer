@@ -47,6 +47,8 @@ A profile holds what the skill texts alone can't say:
   steady_shields shields whose text says damage doesn't interrupt a cast while they are up (the
                  Elf's Magic Shield): counted on only once seen cast, for their time. The Mage's Ice
                  Shield is its ice's (used up by the damage it takes).
+  reported_dispels  the class's dispels the game was measured to send a cast report for: one pressed
+                 and never reported never went (SkillBook.dispel_now).
   spare_inside   every_fight skills that in a dungeon wait for a hard fight, as the general rule has
                  them: their long cooldown is kept for the bosses (Winter Horn).
   free_heals     skills whose form lets the heals cost no magic for as long as their text says (the
@@ -173,6 +175,7 @@ class ClassPlay:
     hunt: type[Hunt] | None = None
     unheard: tuple[str, ...] = ()
     steady_shields: tuple[str, ...] = ()
+    reported_dispels: tuple[str, ...] = ()
     spare_inside: tuple[str, ...] = ()
     free_heals: tuple[str, ...] = ()
     talent_names: Mapping[str, str] = field(default_factory=dict[str, str])
@@ -231,6 +234,7 @@ ELF = ClassPlay(
     # Ignition measured 2026-12-09 (3 fire elements, page 2): no cast report either, 12677 at no place.
     sounds={"Scorch": 12675, "Lava Armor": 12674, "Magic Shield": 12678, IGNITION: 12677},
     steady_shields=("Magic Shield",),
+    reported_dispels=("Purification",),           # (309 reports in the field logs, spelled "Purifiscation")
     wants_on_keys=((IGNITION, (PYROBLAST, BLAZING_STORM)),),
     combos=ELF_RULES,
     module=ElfChain,
@@ -278,6 +282,7 @@ PRIEST = ClassPlay(
         {"talent": "Divine Whip", "while_on": ("Divine Nova", "Mind Whip"), "lasts": 15.0},
     ),
     flight=(("Concentrated Will", AT_ONCE), ("Divine Protection", HELD)),
+    reported_dispels=("Holy Light", "Group Dispel"),       # measured 2026-12-08
     free_heals=("Soul of Redemption",),           # "without costing mana", for its 10 s
     talent_names={"Divine Whip": "Mind Whip"},    # the Priest's only whip; the talent's own text calls it this
 )
@@ -328,6 +333,7 @@ WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-e
         {"talent": "Spiritual Concentration", "concentrate": 4.0},
     ),
     flight=(("Undying Resolve", AT_ONCE),),
+    reported_dispels=("Soul Purify",),                      # measured 2026-12-08
 )
 
 HUNTER = ClassPlay(         # study: reponses 2026-12-09-etude-hunter (7 nights of a level 100 Hunter, game tests)

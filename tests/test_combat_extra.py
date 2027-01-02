@@ -15,7 +15,7 @@ import pytest
 from unclefarmer.clock import CLOCK
 from unclefarmer import paths, settings
 from unclefarmer.engine import combat, elf_combos, hunter
-from conftest import as_parts, elf_fire, stand_in, Clock
+from conftest import as_kind, as_parts, elf_fire, stand_in, Clock
 from collections.abc import Callable, Sequence
 from typing import Any
 from unclefarmer.engine.combat import SkillBook
@@ -518,6 +518,64 @@ def test_group_dispel_left_alone_when_set_to_never_or_cooling_down(clock: Clock)
     s = pinned(sb(slots={0: [priest_dispel("Holy Light"), priest_dispel("Group Dispel")]}, cls="Priest",
                   no_dispel=1), page=0)
     assert s.dispel_now(me, clock.now) is None
+
+
+# ---------------------------------------------------------------- a dispel that never goes
+def dispelling(cls: str = "Priest", name: str = "Holy Light") -> SkillBook:
+    """A book with one dispel on its keys, which reads the game's casts (none come unless told)."""
+    info = {x["name"]: x for x in combat.knowledge()[cls]}[name]
+    return pinned(sb(slots={0: [skill(**dict(info, key="y", page=0))]}, cls=cls, confirm=True), page=0)
+
+
+def try_dispel(s: SkillBook, clock: Clock, n: int = 1) -> tuple[str, str] | None:
+    """A dispel of n debuffs, then the HP answer 2 s later that still shows them: whether it went is the
+    caller's to tell the book before this is asked again."""
+    got = s.dispel_now({"vitals": {"debuffs": n, "age_ms": 0}}, clock.now)
+    clock.advance(20.0)                               # (past the cooldown and the press's wait)
+    return got
+
+
+def test_a_dispel_that_never_goes_is_said_once_and_left_for_five_minutes(clock: Clock) -> None:
+    s = dispelling()
+    for _n in range(combat.DISPEL_MISSES):
+        assert try_dispel(s, clock) is not None
+    assert try_dispel(s, clock) is None               # the third miss: left alone
+    assert s.no_dispel is None                        # nothing learnt about the debuff
+    assert [line for line in as_kind(TB, s.b).lines if "doesn't go out" in line] == [
+        "Holy Light doesn't go out: check its key and your mana"]
+    clock.advance(combat.DISPEL_QUIET)
+    for _n in range(combat.DISPEL_MISSES):
+        assert try_dispel(s, clock) is not None
+    assert try_dispel(s, clock) is None
+    assert sum("doesn't go out" in line for line in as_kind(TB, s.b).lines) == 1          # said once
+
+
+def test_a_dispel_that_went_and_did_nothing_is_not_tried_again(clock: Clock) -> None:
+    s = dispelling()
+    assert try_dispel(s, clock) is not None
+    s._fold_cast({"t": int((clock.now - 19.5) * 1000), "caster": 1, "skill": "Level 3 Holy Light"}, 1)
+    assert try_dispel(s, clock) is None and s.no_dispel == 1
+    assert not as_kind(TB, s.b).lines
+
+
+def test_a_dispel_whose_debuff_went_by_itself_is_no_miss(clock: Clock) -> None:
+    s = dispelling()
+    for _n in range(combat.DISPEL_MISSES + 1):
+        assert try_dispel(s, clock, 2) is not None
+        s.dispel_now({"vitals": {"debuffs": 1, "age_ms": 0}}, clock.now)     # one gone meanwhile
+        s.dispel_try = None
+        clock.advance(20.0)
+    assert not as_kind(TB, s.b).lines
+
+
+def test_a_dispel_nothing_would_report_is_judged_as_before(clock: Clock) -> None:
+    s = dispelling("Mage", "Dispel Magic")            # never measured: it may go without a word
+    assert try_dispel(s, clock) is not None
+    assert try_dispel(s, clock) is None and s.no_dispel == 1 and not as_kind(TB, s.b).lines
+    seen = dispelling("Mage", "Dispel Magic")         # ... until a report of it was seen once
+    seen.__dict__["casts_seen"] = {"Dispel Magic"}
+    assert try_dispel(seen, clock) is not None
+    assert try_dispel(seen, clock) is not None and seen.no_dispel is None
 
 
 # ---------------------------------------------------------------- buff_now()

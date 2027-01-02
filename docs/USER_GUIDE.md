@@ -1053,6 +1053,8 @@ If your class has a skill that can remove debuffs, such as Soul Purify, Holy Lig
 
 Some debuffs cannot be removed by these skills. Poison is one example. The bot leaves those effects alone until something changes.
 
+If the game shows that the dispel never went out three times in a row (a wrong key, or not enough MP), the bot says once that it doesn't go out, and leaves it alone for five minutes. It can tell only for a dispel the game reports: a Priest's, a Sorceress's, an Elf's, and any other once it has been seen cast.
+
 **A hit while a skill is being cast**
 
 A hit breaks a skill that takes time to cast, such as Divine Fire, Sear or Ice Arrow, unless a shield holds: Ice Shield for a Mage, Magic Shield for an Elf (once the bot has heard it go up). The bot stops pressing a skill a hit has broken, rather than starting it again under the blows. A heal cut short is pressed again.

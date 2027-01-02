@@ -15,6 +15,10 @@
 - **Blizzard** is cast on targets up to 16 steps away, not 10.
 - A channel that a talent makes faster no longer makes the bot press too early, and no other skill is pressed while Ice Arrow is channelled, unless a blow has broken it.
 
+**A dispel that never goes out is said** (untested in game)
+
+- The bot took a dispel that never went out (a wrong key, not enough MP) for a debuff that dispels can't remove, and left it. It now learns that only from a dispel the game reports cast; after three that never went, it says so once and leaves the dispel for five minutes.
+
 **An Elf without Blazing Combo can channel** (untested in game)
 
 - A new box, **Channel Pyroblast and Blazing Storm without Blazing Combo (Elf)** (Advanced settings, Fighting; off by default): without that talent, the bot casts them through their casting time, when no blow would break it: Blazing Storm on two monsters or more, Pyroblast otherwise.

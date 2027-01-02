@@ -15235,6 +15235,9 @@ msgid ""
 msgstr ""
 "{skill} no subió la salud de {pet} {n} veces seguidas: puede que caiga sobre ti. Pociones de mascota durante {minutes} minutos, y luego {skill} otra vez"
 
+msgid "{skill} doesn't go out: check its key and your mana"
+msgstr "{skill} no sale: comprueba su tecla y tu maná"
+
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} no lista {place} para este personaje"
 

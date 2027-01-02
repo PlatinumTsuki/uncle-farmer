@@ -14258,6 +14258,9 @@ msgid ""
 "{skill} didn't raise {pet}'s HP {n} times running - it may be landing on you instead. Pet potions for {minutes} minutes, then {skill} again"
 msgstr ""
 
+msgid "{skill} doesn't go out: check its key and your mana"
+msgstr ""
+
 msgid "{skill} doesn't list {place} for this character"
 msgstr ""
 

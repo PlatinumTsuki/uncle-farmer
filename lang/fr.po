@@ -15250,6 +15250,9 @@ msgid ""
 msgstr ""
 "{skill} n'a pas fait monter les HP de {pet} {n} fois de suite - le soin vous touche peut-être à sa place. Potions du familier pendant {minutes} minutes, puis {skill} à nouveau"
 
+msgid "{skill} doesn't go out: check its key and your mana"
+msgstr "{skill} ne part pas : vérifiez sa touche et votre mana"
+
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} ne propose pas {place} pour ce personnage"
 

@@ -15166,6 +15166,9 @@ msgid ""
 msgstr ""
 "{skill} ne lagataar {n} baar {pet} ka HP nahi barhaya - shayad aap par lag raha hai. {minutes} minute pet potions, phir dobara {skill}"
 
+msgid "{skill} doesn't go out: check its key and your mana"
+msgstr "{skill} nikal nahi raha: is ki key aur apna mana check karein"
+
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} is character ke liye {place} nahi dikhati"
 

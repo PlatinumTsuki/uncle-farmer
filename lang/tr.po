@@ -15042,6 +15042,9 @@ msgid ""
 msgstr ""
 "{skill}, {pet} HP'sini art arda {n} kez artırmadı - onun yerine sana isabet ediyor olabilir. {minutes} dakika evcil hayvan iksirleri, sonra yine {skill}"
 
+msgid "{skill} doesn't go out: check its key and your mana"
+msgstr "{skill} kullanılmıyor: tuşunu ve mananı kontrol et"
+
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} bu karakter için {place} yerini listelemiyor"
 
