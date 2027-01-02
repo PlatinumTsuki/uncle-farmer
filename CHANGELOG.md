@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**The game's voice without cutting off NVDA** (untested in game)
+
+- A new box, **The game speaks without cutting off NVDA** (File, Settings, Speech and language; off by default): the game's own lines no longer stop what NVDA is reading. Restart the game once for the new agent (93).
+
 **Reply to the last private message, and read or copy a chat line** (untested in game)
 
 - A new command, **Messages, Reply to the last private message** (Ctrl+Shift+Y, also in the Chat window): the chat of the game that received it opens on its sender, ready to type; what was already typed stays.

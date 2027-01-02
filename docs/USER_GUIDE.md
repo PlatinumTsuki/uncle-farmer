@@ -3024,6 +3024,17 @@ The game can speak in different ways:
 
 The **combat announcer** is another source of spoken information. It announces combat details, such as damage numbers. Uncle Farmer mutes these announcements along with the rest of the game's speech.
 
+**Let NVDA finish what it is reading**
+
+Before a line of its own, the game tells NVDA to stop talking, which cuts off whatever NVDA is
+reading to you, even in another program. Tick **The game speaks without cutting off NVDA** (File,
+Settings, Speech and language; off by default) to hold that back in every game: the game's lines
+then wait their turn after what NVDA is reading. When the game talks a lot, in a fight for
+instance, they can queue up and come late; press Control to stop NVDA, as usual. A muted game says
+nothing and cuts off nothing, whatever the box says. A game started before this version needs a
+restart, and Uncle Farmer says so once. SAPI and the game's own voices don't use NVDA and are not
+changed.
+
 **Choose when to mute the game**
 
 You can configure when Uncle Farmer mutes the game's speech, in **File, Settings, Speech and

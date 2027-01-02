@@ -10,6 +10,10 @@ choice (Character settings, Overview) or the app's (File, Settings, Speech and l
   in front is acted on, so Ctrl+M or Ctrl+U holds until the next switch;
 - "running" and "never": the runs see to it (engine/runner.py), as before.
 
+Apart from these, the app's "the game speaks without cutting off NVDA" (File, Settings, Speech and
+language) tells every game's agent whether its lines may still cancel the screen reader
+(keep_speech_cut); a game muted says nothing and cancels nothing either way.
+
 A game this window silenced for "front" talks again when it leaves that mode and when Uncle Farmer
 closes; one silenced for "always" talks again when it leaves that mode. A game found silent the
 first time this window looks at it (a bot run or an earlier window that stopped without giving the
@@ -29,9 +33,11 @@ from typing import Any
 import wx
 
 from ... import settings
+from ...i18n import _
 from ...link import AgentError, AgentLink
 from .base import FrameParts, foreground_pid, tell_done, tell_failed
 
+AGENT_SPEECH_CUT = 93       # `speech cut on|off` (StateServer.VERSION); an older agent answers only the speech state
 FOLLOW_EVERY = 250          # ms between looks at the window in front
 FRONT = "front"
 GIVE_UP_FOR = 60.0        # seconds a game that never answered is left alone before it is asked again
@@ -44,6 +50,7 @@ class GameSpeechMixin(FrameParts):
     always_muted: set[int]                    # games this window silenced for "always" (and the player didn't touch since)
     speech_pause: dict[int, float]            # pid -> when a game that never answered is asked again
     speech_owed: set[int]                     # games to tell "on" that didn't take it yet (asked again at each look)
+    cut_told: dict[int, bool]                 # pid -> what keep_speech_cut last told it (no entry: cutting, as games start)
     front_busy: set[int]
     speech_checked: set[int]                  # games already looked at once for a speech left off by an earlier window
     speech_checking: set[int]                 # games a worker is looking at just now
@@ -67,6 +74,8 @@ class GameSpeechMixin(FrameParts):
             self.speech_pause = {}
         if getattr(self, "speech_checked", None) is None:
             self.speech_checked, self.speech_checking = set(), set()
+        if getattr(self, "cut_told", None) is None:
+            self.cut_told = {}
 
     def forget_games(self, alive: set[int]) -> None:
         """What this window noted about games that are gone (their process ids come round again: a new
@@ -75,7 +84,7 @@ class GameSpeechMixin(FrameParts):
             noted: set[int] | None = getattr(self, name, None)
             if noted is not None:
                 noted.intersection_update(alive)
-        for name in ("voice_fixed", "keys_allowed"):
+        for name in ("voice_fixed", "keys_allowed", "cut_told"):
             kept: dict[int, bool] | None = getattr(self, name, None)
             if kept is not None:
                 for pid in [p for p in kept if p not in alive]:
@@ -267,6 +276,45 @@ class GameSpeechMixin(FrameParts):
         self.front_busy.discard(pid)
         if told:
             self.front_said[pid] = want
+
+    def keep_speech_cut(self) -> None:
+        """speech_no_cut: tell each game's agent whether the game's lines may cancel what NVDA is reading.
+        A game starts out cancelling, as the game does, so only a change is sent: to every game when the
+        setting changes, and to each game that starts while it is on. Off and never touched: nothing is
+        sent. On a worker, like keep_voice_fix."""
+        self.speech_state()
+        want = bool(self.s.get("speech_no_cut", False))
+        todo = [(pid, who) for pid, who, _where in list(self.games) if self.cut_told.get(pid, False) != want]
+        if not todo:
+            return
+        for pid, _who in todo:
+            self.cut_told[pid] = want
+        threading.Thread(target=self._tell_cut, args=(todo, want), daemon=True).start()
+
+    def _tell_cut(self, todo: list[tuple[int, str]], want: bool) -> None:
+        """A game that didn't take it is asked again at the next look (a few times at most when it doesn't
+        answer; for as long as it takes while its screen reader isn't loaded yet). One with an older agent
+        can't: said once when it was to stop cutting."""
+        state = "off" if want else "on"
+        for pid, who in todo:
+            answer = ""
+            try:
+                with AgentLink(pid=pid, timeout=3) as a:
+                    version = a.send("version").split()
+                    if len(version) < 2 or version[0] != "mwagent" or int(version[1]) < AGENT_SPEECH_CUT:
+                        if want:
+                            wx.CallAfter(self.say, _("{name}: restart this game so that its speech no longer cuts "
+                                                     "off NVDA.", name=settings.profile_name(who)
+                                                     or _("game {pid}", pid=pid)), event=True)
+                        answer = state          # nothing more to ask of it
+                    else:
+                        answer = a.send("speech cut " + state)
+            except (AgentError, OSError, ValueError):
+                pass
+            if answer == state:
+                tell_done(self, "cut", pid)
+            elif (answer == "unknown" or tell_failed(self, "cut", pid)) and self.cut_told.get(pid) == want:
+                self.cut_told[pid] = not want   # not told: asked again at the next look
 
     def speech_back(self) -> None:
         """Uncle Farmer closes: every game in "front" mode that may be silent talks again - also one a
