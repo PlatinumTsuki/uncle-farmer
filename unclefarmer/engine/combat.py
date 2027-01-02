@@ -937,9 +937,8 @@ class SkillBook:
         have = self.points(now)
         if have is None:
             return not self.b.p.get("points_key")
-        # a skill whose text gives a range ("cost 0-20 combos") goes with the fewest the game takes it with
-        # (the class profile's combo_least, tried in game), not only with skills.json's most
-        return have >= min(need, self.class_play.combo_least.get(x["name"], need))
+        # (the Assassin's "0-20 combos" skills go with fewer: assassin.Play.least)
+        return have >= (need if self.play is None else self.play.least(x["name"], need))
 
     def extended_mark_shot(self, dist: float, now: float) -> bool:
         """The fight may stay on a drifting target that a shot at the marked targets still reaches
@@ -1252,11 +1251,8 @@ class SkillBook:
         if self.ice is not None:
             self.ice.cast(info, [h for h in hits if h[1] & 7 != 2], t)
         self._record_cast(name, t, hits, crit)
-        before = self.points(t) if t > self.pts_at else None
-        if before is not None and info.get("combo_cost") and name in self.class_play.combo_least:
-            # a "0-20 combos" skill that went with fewer took what there was, not its 20: the combos left
-            # go by what it really took
-            info = dict(info, combo_cost=min(int(info["combo_cost"]), before))
+        if self.play is not None:
+            info = self.play.as_spent(name, info, t)      # (the combos it really took)
         self._count_points(name, t, info, touched, crit)
         self.used[name] = t
         if info.get("role") not in CALM_ROLES:
@@ -1312,7 +1308,7 @@ class SkillBook:
             "dmg": sum(h[2] for h in hits if len(h) >= 3), "points": self.points(t) if t > self.pts_at else None,
         }
         if self.play is not None:
-            rec.update(boost=self.play.in_window(t), shriek=self.play.shriek_up(t), streak=self.play.streaking(t))
+            rec.update(self.play.field_notes(t))
         predicted: dict[str, tuple[int, float]] = self.__dict__.get("predicted") or {}
         counted = predicted.pop(name, None)
         if counted is not None and 0 <= t - counted[1] <= PREDICTED_FOR:
@@ -1824,15 +1820,9 @@ class SkillBook:
     @staticmethod
     def leap_skill(x: Skill) -> bool:
         """A jump to the target with no channel (Leap Slash): the way to reach a monster a few
-        steps past melee reach. Not Leap Gouge (a 2.5 s channel: needs a recorded Assassin first)."""
+        steps past melee reach. Not Leap Gouge (a 2.5 s channel: assassin.Play.gouges)."""
         return (x.get("role") == "engage" and not x.get("cast")
                 and "jump to the target" in x.get("text", "").lower())
-
-    @staticmethod
-    def gouge_skill(x: Skill) -> bool:
-        """A channelled teleport to the target (Leap Gouge): a leap too, but a hit breaks it."""
-        return (x.get("role") == "engage" and bool(x.get("cast"))
-                and "teleport to the target" in x.get("text", "").lower())
 
     def calm(self, now: float) -> bool:
         """Nothing is striking at us: a channel started now isn't broken (a hit breaks it)."""
@@ -1847,13 +1837,8 @@ class SkillBook:
             return None
         cands = [dict(x, page=pg) for pg, row in self.slots.items() for x in row
                  if self.leap_skill(x) and self.allowed(x) and float(x.get("range") or 0) - LEAP_MARGIN >= dist]
-        if dist >= assassin.LEAP_FROM and not self.on_the_move:
-            gouges = [dict(x, page=pg) for pg, row in self.slots.items() for x in row
-                      if self.gouge_skill(x) and self.allowed(x) and float(x.get("range") or 0) - LEAP_MARGIN >= dist
-                      and self.ready(x, now) and self.affordable(x, now)]
-            pays = self.play is None or self.play.window_pays(now)
-            if gouges and pays and self.calm(now):     # (who strikes at us: read only for a gouge that is up)
-                cands += gouges
+        if self.play is not None:
+            cands += self.play.gouges(dist, now)      # (the Assassin's Leap Gouge, a channelled one)
         cands = [x for x in cands if self.ready(x, now) and self.affordable(x, now)]
         return max(cands, key=lambda x: float(x.get("range") or 0)) if cands else None
 

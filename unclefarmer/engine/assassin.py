@@ -31,7 +31,11 @@ bar is always spent.
 
 Leap Gouge opens the fight from 15-20 yards when nothing is hitting us (a hit breaks a channel) and
 there are combos for its critical hits; nearer, walking up and Kidney Strike do as well (the same
-cooldown). Shadow Steps (+50% speed) starts a walk to a monster more than 12 yards off (fighting.py).
+cooldown). Shadow Steps (+50% speed) starts a walk to a monster more than 12 yards off (speed_to).
+
+The combos at hand a skill needs (least), what a cast took of them (as_spent) and what the field log
+says of each cast (field_notes) are here too; the skill book, the fight and the walk only ask Play at
+fixed points.
 
 Every cast goes to the field log with its critical hits and the combos before it (combat.py), so a
 player's log can settle what is still guessed. A level 89 Assassin's night (2026-12-09) settled two: the +30%
@@ -40,12 +44,14 @@ second; game tests the next night, what Rapid Sting does with fewer than 8."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any, Protocol
 
 from ..i18n import _
 
 if TYPE_CHECKING:
+    from .bot import Bot
     from .combat import SkillBook
 
 Skill = dict[str, Any]
@@ -94,6 +100,12 @@ LEAP_FROM = 15.0         # yards: nearer, walking up and Kidney Strike open the 
 SPEED_FROM = 12.0        # yards: a walk to a monster this far starts with Shadow Steps
 
 
+def gouge_skill(x: Skill) -> bool:
+    """A channelled teleport to the target (Leap Gouge): a leap too, but a hit breaks it."""
+    return (x.get("role") == "engage" and bool(x.get("cast"))
+            and "teleport to the target" in x.get("text", "").lower())
+
+
 class Play:
     """One Assassin's fight state: the critical window, Relentless Slash's streak, combos kept."""
 
@@ -132,6 +144,20 @@ class Play:
         delta = 0 if (name == RELENTLESS and crit) else -spent
         return delta + (1 if crit and self.seal_fate else 0)
 
+    def as_spent(self, name: str, info: Skill, t: float) -> Skill:
+        """A cast as it really spent: a "0-20 combos" skill (classplay combo_least) that went with fewer
+        took what there was, not its 20, so the combos left (and Shadow of Erosion) go by what it took.
+        The skill's own record when no reading from before the cast says what there was."""
+        before = self.book.points(t) if t > self.book.pts_at else None
+        if before is None or not info.get("combo_cost") or name not in self.book.class_play.combo_least:
+            return info
+        return dict(info, combo_cost=min(int(info["combo_cost"]), before))
+
+    def field_notes(self, t: float) -> dict[str, object]:
+        """What the field log adds to each of our casts: whether the critical window and Piercing Shriek
+        were on, and how many Relentless Slashes in a row."""
+        return {"boost": self.in_window(t), "shriek": self.shriek_up(t), "streak": self.streaking(t)}
+
     def in_window(self, now: float) -> bool:
         return now < self.crit_until
 
@@ -146,6 +172,48 @@ class Play:
         if points is None:
             return not self.book.b.p.get("points_key")
         return points >= KIDNEY_COMBOS
+
+    def least(self, name: str, need: int) -> int:
+        """The combos the skill name needs: the fewest the game takes a "0-20 combos" skill with
+        (classplay combo_least, tried in game), else need, skills.json's most."""
+        return min(need, self.book.class_play.combo_least.get(name, need))
+
+    # ---------------------------------------------------------------- getting to a monster
+    def gouges(self, dist: float, now: float) -> list[Skill]:
+        """The ready Leap Gouge that may open on a monster `dist` yards off: from LEAP_FROM on (nearer,
+        walking up and Kidney Strike do as well), while standing, with combos for its critical hits,
+        and nothing striking at us (a hit breaks its channel). None of them otherwise."""
+        from .combat import LEAP_MARGIN
+        book = self.book
+        if dist < LEAP_FROM or book.on_the_move:
+            return []
+        found = [dict(x, page=pg) for pg, row in book.slots.items() for x in row
+                 if gouge_skill(x) and book.allowed(x) and float(x.get("range") or 0) - LEAP_MARGIN >= dist
+                 and book.ready(x, now) and book.affordable(x, now)]
+        # (who strikes at us: read only for a gouge that is up)
+        return found if found and self.window_pays(now) and book.calm(now) else []
+
+    def speed_to(self, bot: Bot, mob: dict[str, Any]) -> None:
+        """A walk to a monster more than SPEED_FROM yards off starts with Shadow Steps (+50% movement
+        speed) when it is up. Not on a fusion beast, not with a menu open, not when walking only
+        (walk_only)."""
+        sb = self.book
+        if not sb.ok or bot.walk_only:
+            return
+        me = bot.me()
+        if math.hypot(mob["x"] - me["x"], mob["y"] - me["y"]) < SPEED_FROM:
+            return
+        now = bot.clock.time()
+        if not any(sb.speed_skill(x) and sb.ready(x, now) for row in sb.slots.values() for x in row):
+            return                # nothing ready: no need to ask the game about beasts
+        from . import beasts
+        if any(r.get("active") for r in beasts.owned(bot)):
+            return
+        press = sb.speed_now(now)
+        if press and not bot.dialog().get("open"):
+            bot.log(_("{skill} to reach {name}", skill=press[1], name=mob["name"]))
+            bot.key(press[0])
+            sb.hear_press(press[1])     # (a silent one: Shadow Steps)
 
     # ---------------------------------------------------------------- combos kept for Shriek
     def shriek(self) -> Skill | None:

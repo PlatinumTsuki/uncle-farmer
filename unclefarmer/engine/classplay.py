@@ -29,7 +29,8 @@ A profile holds what the skill texts alone can't say:
   module         its combos' own logic, when rules can't say it all (the Elf's fire chain): made
                  by the combo engine for a book of that class, and called at fixed points.
   play           the class's own fight order, when it has one (the Assassin's critical window:
-                 assassin.Play), made for a book of that class.
+                 assassin.Play, with its Leap Gouge and Shadow Steps to a monster and the combos
+                 kept and spent), made for a book of that class.
   concentrated   what to attack with while a talent makes the damage stronger for a few seconds
                  (combos: concentrate), asked after the class's own order and before the general
                  choice (the Witcher's Spiritual Concentration: witcher.concentrated_pick).
@@ -57,7 +58,7 @@ A profile holds what the skill texts alone can't say:
                  monster died, and weighed by how many there are (hunt).
   combo_least    skills whose text gives a range of combos ("cost 0-20 combos"): the fewest the game
                  takes them with (tried in game), instead of skills.json's most (the Assassin's Blade
-                 Fury Dance went with 14 of its 20).
+                 Fury Dance went with 14 of its 20); play reads it (assassin.Play.least, as_spent).
 
 A rule here is the bot's own choice: it applies only while the player leaves the skill to the
 bot ("auto" in the profile's skill list). Never, emergency-only and whenever-ready win.

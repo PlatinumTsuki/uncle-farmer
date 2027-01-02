@@ -309,7 +309,7 @@ def test_the_window_and_the_streak_follow_the_game_s_cast_reports(clock: Clock) 
 # ---------------------------------------------------------------- Leap Gouge
 def test_leap_gouge_is_a_channelled_leap_used_only_when_calm(clock: Clock) -> None:
     info = {x["name"]: x for cls in combat.knowledge().values() for x in cls}
-    assert combat.SkillBook.gouge_skill(info["Leap Gouge"]) and not combat.SkillBook.gouge_skill(info["Leap Slash"])
+    assert assassin.gouge_skill(info["Leap Gouge"]) and not assassin.gouge_skill(info["Leap Slash"])
     b, sb = book(clock, KIT + ["Leap Gouge"])
     got = sb.leap_for(15.0, clock.now)
     assert got is not None and got["name"] == "Leap Gouge"

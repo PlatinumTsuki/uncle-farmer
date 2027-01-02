@@ -1057,25 +1057,12 @@ class FightingMixin(Parts):
         return mob
 
     def _speed_to(self, mob: dict[str, Any]) -> None:
-        """An Assassin's walk to a monster more than SPEED_FROM yards off starts with Shadow Steps
-        (+50% movement speed) when it is up. Not on a fusion beast, not with a menu open, not when
-        walking only (walk_only)."""
+        """A walk to a monster far off may start with a speed skill of the class's own order
+        (assassin.Play.speed_to: Shadow Steps)."""
         sb = self.skillbook
-        if sb is None or not sb.ok or getattr(sb, "play", None) is None or self.walk_only:
-            return
-        me = self.me()
-        if math.hypot(mob["x"] - me["x"], mob["y"] - me["y"]) < assassin.SPEED_FROM:
-            return
-        now = self.clock.time()
-        if not any(sb.speed_skill(x) and sb.ready(x, now) for row in sb.slots.values() for x in row):
-            return                # nothing ready: no need to ask the game about beasts
-        if any(r.get("active") for r in beasts.owned(as_bot(self))):
-            return
-        press = sb.speed_now(now)
-        if press and not self.dialog().get("open"):
-            self.log(_("{skill} to reach {name}", skill=press[1], name=mob["name"]))
-            self.key(press[0])
-            sb.hear_press(press[1])     # (a silent one: Shadow Steps)
+        play: assassin.Play | None = None if sb is None else getattr(sb, "play", None)
+        if play is not None:
+            play.speed_to(as_bot(self), mob)
 
     def note_unselectable(self, mob: dict[str, Any]) -> None:
         """The game won't let us select this monster even from as close as we got: seen, but not
