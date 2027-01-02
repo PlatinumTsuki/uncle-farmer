@@ -9279,6 +9279,9 @@ msgstr "drop: aaj kitna drop time baqi hai."
 msgid "dungeon - you leave by its chest, not on foot"
 msgstr "dungeon - yahan se aap is ke chest ke zariye nikalte hain, paidal nahi"
 
+msgid "dungeon left out: this stop leaves the character to you"
+msgstr "dungeon chhor diya gaya: is rukne par character aap ke hawale hai"
+
 msgid "dying at {village}: the game brings us back right next to its guards"
 msgstr ""
 "{village} par mar rahe hain: game hamein us ke guards ke bilkul paas wapas lata hai"

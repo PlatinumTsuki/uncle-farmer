@@ -627,6 +627,7 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, only: Collection[
         if not dungeonday.on(b):
             raise
         dungeonday.cut(b, e)          # (the dungeons of the run are still to do)
+        out_if_inside(b)              # (the practice's room: not left running the drop time)
     finally:
         b.traveling = was
     return out
@@ -2623,7 +2624,7 @@ def _leave_room(b: Bot) -> None:
     b.log(_("couldn't leave the secret room - the character is still inside"), speak=True)
 
 
-def _out_if_inside(b: Bot) -> None:
+def out_if_inside(b: Bot) -> None:
     """Nothing to do in the room we stand in: out of it, as a visit ends, or the drop time would run on."""
     if atlas.kind(b.map_id()) == "secret_room":
         b.log(_("secret room: nothing to do in there - going out"), speak=True)
@@ -2724,7 +2725,7 @@ def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | No
         seconds = 0.0
     left = share and shares(name)[0] < SHARES_A_DAY         # a share still to make today
     if not seconds and not (left and _share_due(name, b.clock.time(), wait)):
-        _out_if_inside(b)
+        out_if_inside(b)
         return shares(name)[0], ""                  # nothing to practise or share: no entry spent
     crowd = ("company" if left else "empty") if seconds else "full"
     visit = secretroom.Visit(left=seconds, read=_read_manager, wait=wait)
@@ -2837,7 +2838,7 @@ def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):
                      m="?" if left is None else left // 60), False
         return _enter_room(b, cfg, True, crowd=("company" if share else "empty") if practise else "full")[1], False
     if nothing := _nothing_in_the_room(b, use, minutes, practise):
-        _out_if_inside(b)           # (left in there by a Stop: the drop time would run on)
+        out_if_inside(b)            # (left in there by a Stop: the drop time would run on)
         return nothing
     day, was = daily.game_day(), _room_got(who(b))
     try:

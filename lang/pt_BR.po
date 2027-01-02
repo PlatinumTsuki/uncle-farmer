@@ -9294,6 +9294,9 @@ msgstr "tempo de coleta: quanto resta hoje."
 msgid "dungeon - you leave by its chest, not on foot"
 msgstr "masmorra — a saída é pelo baú, não a pé"
 
+msgid "dungeon left out: this stop leaves the character to you"
+msgstr "masmorra deixada de fora: esta parada deixa o personagem com você"
+
 msgid "dying at {village}: the game brings us back right next to its guards"
 msgstr "morrendo em {village}: o jogo nos revive junto aos guardas"
 

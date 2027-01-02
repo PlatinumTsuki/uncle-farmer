@@ -13,12 +13,15 @@ import simgame
 from conftest import Clock, as_bot, stand_in
 from test_day_stop_kept import day_stop_in, said_by
 from test_runner import FakeBot, make
-from unclefarmer import daily
-from unclefarmer.engine import activities, chores, dungeon, dungeonday, resume, script, triggers
+from unclefarmer import atlas, daily
+from unclefarmer.engine import activities, autopilot, chores, dungeon, dungeonday, resume, script, triggers
 from unclefarmer.engine.botparts.base import DayOver, DropSpent, Stopped
+from unclefarmer.engine.botparts.farming import FarmingMixin
 from unclefarmer.engine.runner import Run
+from unclefarmer.gui.mainparts import carryon
 
 SURE = 1503          # Spider cave, a dungeon
+LISTED = 1745        # another confirmed one
 FIELD = 5281         # Margit Rainforest
 CITY = 5121          # Tulip City
 SKIPPED = "the dungeons are still done"
@@ -64,6 +67,7 @@ class Game:
         self.lines: list[str] = []
         self.spoken: list[str] = []
         self.left = 0
+        self.drop_free = False                  # farming a confirmed dungeon
 
     def log(self, line: str, speak: bool = False) -> None:
         self.lines.append(line)
@@ -408,3 +412,191 @@ def test_the_stop_in_the_middle_of_a_farm_leaves_the_dungeon_to_do(
     assert any("all done" in line for line in every) and any(SKIPPED in line for line in every), every[-20:]
     assert s.run.ended_by_itself and not s.run.failed, s.reason
     assert cast("Any", activities.BY_KEY["dungeon"]).farms
+
+
+# ---------------------------------------------------------------------------------------- out of potions
+@pytest.mark.parametrize("cut", [DayOver("over"), DropSpent("drop")])
+def test_the_day_that_takes_a_potion_stop_s_place_ends_the_script(cut: Stopped) -> None:
+    g = Game()
+    g.cuts[FIELD] = cut                  # the practice after the potion stop, cut by the day's limit
+    g.__dict__["_potions_stopped"] = True
+    with pytest.raises(type(cut)):
+        play(g, MIXED)
+    assert maps(g) == [FIELD] and not g.public_off      # never on to the dungeon with no potions
+
+
+@pytest.mark.parametrize("dungeons, armed", [(True, True), (False, False)])
+def test_practice_after_a_dungeon_s_farm_is_held_to_the_daily_stop(dungeons: bool, armed: bool) -> None:
+    g = Game(dungeons=dungeons)
+    g.daily_done, g.daily_stop_at = dungeons, g.clock.time() + 600
+    seen: list[bool] = []
+
+    def practise(kind: str) -> None:
+        seen.append(not g.daily_done)
+    g.__dict__["_practise_instead"] = practise
+    gone = Stopped("out of red potions - stopping", final=True)
+    gone.practise = "hp"
+    with pytest.raises(Stopped) as raised:
+        FarmingMixin._farm_over(as_bot(g), SURE, gone)        # pyright: ignore[reportPrivateUsage]
+    assert raised.value is gone and seen == [armed or not dungeons]
+    assert g.daily_done == dungeons                          # put back as it was
+
+
+# ---------------------------------------------------------------------------------------- the secret room
+ROOM = next(int(m) for m in atlas.maps() if atlas.kind(int(m)) == "secret_room")
+
+
+def in_the_room(g: Game) -> list[str]:
+    out: list[str] = []
+
+    def leave_instance() -> bool:
+        out.append("left")
+        g.here = CITY
+        return True
+    g.here = ROOM
+    g.__dict__.update(leave_instance=leave_instance, close_dialogs=lambda: None)
+    return out
+
+
+def test_a_cut_farm_leaves_the_secret_room_it_was_in() -> None:
+    g = Game()
+    out = in_the_room(g)
+    dungeonday.leave_farm(as_bot(g))
+    assert out == ["left"] and g.left == 1
+
+
+def test_the_stop_during_the_chores_leaves_the_secret_room(monkeypatch: pytest.MonkeyPatch) -> None:
+    def over(*_a: Any) -> None:
+        raise DayOver("over")
+    monkeypatch.setattr(chores, "_run", over)
+    g = Game()
+    out = in_the_room(g)
+    chores.run(as_bot(g), dict(chores.DEFAULTS))
+    assert out == ["left"] and g.public_off == "day"
+
+
+def test_a_stop_raised_under_the_arming_is_spent() -> None:
+    g = Game()
+    g.drop_free = True
+    with dungeonday.armed(as_bot(g)):
+        assert not g.daily_done and not g.drop_free          # the room is held, also from a dungeon's farm
+    assert g.daily_done and g.drop_free
+    g.daily_done = False                                     # (armed already: an outer one)
+    with pytest.raises(DayOver), dungeonday.armed(as_bot(g)):
+        raise DayOver("over")
+    assert g.daily_done
+
+
+@pytest.mark.parametrize("dungeon_farm", [True, False])
+def test_the_stop_during_a_share_trip(monkeypatch: pytest.MonkeyPatch, dungeon_farm: bool) -> None:
+    g = Game()
+    g.drop_free, g.daily_stop_at = dungeon_farm, g.clock.time() + 600
+    trips: list[int] = []
+    seen: list[tuple[bool, bool]] = []
+
+    def visit(b: Any, cfg: dict[str, Any], practise: int = 0, back_to: Any = None,
+              share: bool = True) -> tuple[int, str]:
+        seen.append((g.daily_done, g.drop_free))
+        raise DayOver("over")
+    monkeypatch.setattr(chores, "trip_due", stand_in(chores.trip_due, lambda b: True))
+    monkeypatch.setattr(chores, "share_visit", stand_in(chores.share_visit, visit))
+    monkeypatch.setattr(chores, "shares", stand_in(chores.shares, lambda name: (0, set[int]())))
+    monkeypatch.setattr(chores, "trip_over", stand_in(chores.trip_over, lambda b, used_before: None))
+    monkeypatch.setattr(chores, "who", stand_in(chores.who, lambda b: "Hero"))
+    g.__dict__.update(travel=trips.append, set_modes=lambda: None)
+    if dungeon_farm:                     # the visit ends there, the dungeon's farm goes on
+        assert FarmingMixin.share_trip(as_bot(g), SURE) is True
+        assert trips == [SURE] and g.public_off == "day" and g.daily_done and g.drop_free
+    else:                                # a public farm is cut whole, by its line
+        with pytest.raises(DayOver):
+            FarmingMixin.share_trip(as_bot(g), FIELD)
+        assert not trips
+    assert seen == [(False, False)]
+
+
+@pytest.mark.parametrize("blocked", [False, True])
+def test_a_run_that_farms_only_dungeons_still_holds_the_secret_room(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, blocked: bool) -> None:
+    run, _links, logs = started(monkeypatch, tmp_path, "farm map=%d\n" % SURE, blocked=blocked)
+    bot: Any = run.bot
+    assert bot.ran and bot.dungeons_too and bot.daily_done and bot.public_said and not run.failed
+    assert bot.public_off == ("day" if blocked else "") and bool(bot.daily_stop_at) != blocked
+    assert not any(SKIPPED in line or "farming stops at" in line for line, _speak in logs)
+
+
+def test_a_dungeon_command_alone_is_held_to_nothing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    run, _links, _logs = started(monkeypatch, tmp_path, "dungeon\n", blocked=True)
+    bot: Any = run.bot
+    assert bot.ran and not bot.dungeons_too and not bot.daily_stop_at
+
+
+# ---------------------------------------------------------------------------------------- across the reset
+def test_a_loop_whose_farm_is_not_reached_still_ends_at_the_stop() -> None:
+    g = Game()
+    g.daily_stop_at = g.clock.time() - 1
+    play(g, "repeat\n  if kills > 5\n    farm map=%d\n  end\n  say round\nend\nfarm map=%d\n" % (FIELD, SURE))
+    assert maps(g) == [SURE] and g.public_off == "day"
+
+
+@pytest.mark.parametrize("off, safety, kind", [("", False, "day_over"), ("drop", False, "day_over"),
+                                               ("day", False, "day_over"), ("", True, "")])
+def test_dungeons_that_took_the_run_past_the_reset_end_its_day(off: str, safety: bool, kind: str) -> None:
+    run = made()
+    g = Game()
+    g.public_off, run.ended_by_itself, run.public_day, run.safety_stop = off, True, "2000-01-01", safety
+    run.bot, run.in_chain, g.farmed = as_bot(g), True, True
+    run._note_the_reset()                          # pyright: ignore[reportPrivateUsage]
+    assert run.crossed_reset and run.end_kind == kind      # a safety stop keeps its alarm
+    assert run._drop_spare() is None                       # pyright: ignore[reportPrivateUsage]
+
+
+def test_the_place_keeps_the_day_the_run_started_on() -> None:
+    run = made()
+    g = Game()
+    run.bot, run.kind, run.public_day = as_bot(g), "plan", daily.game_day()
+    row = run._row_of({"path": []}, False)         # pyright: ignore[reportPrivateUsage]
+    assert row["public_day"] == daily.game_day() and "public_off" not in row
+    run._take_public_off(row)                      # pyright: ignore[reportPrivateUsage]
+    assert not g.public_off
+    # carried on after the reset passed during its dungeons: nothing of it farms on the new day
+    again = Game()
+    run.bot = as_bot(again)
+    run._take_public_off(dict(row, public_day="2000-01-01"))      # pyright: ignore[reportPrivateUsage]
+    assert again.public_off == "day" and again.spoken and run.public_day == "2000-01-01"
+    assert run.day_marks() == {"public_off": "day", "public_day": "2000-01-01"}
+    run.bot = as_bot(Game(dungeons=False))         # any other run keeps none of it
+    assert run.day_marks() == {}
+
+
+def test_a_run_lost_before_its_first_save_keeps_its_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    run = made()
+    g = Game()
+    g.public_off, run.bot, run.public_day = "drop", as_bot(g), "2000-01-01"
+    monkeypatch.setattr(resume, "get", stand_in(resume.get, lambda key: None))
+    row = carryon._row_of(run, "Hero", ("plan", "x"))       # pyright: ignore[reportPrivateUsage]
+    assert row["public_off"] == "drop" and row["public_day"] == "2000-01-01"
+
+
+# ---------------------------------------------------------------------------------------- on_stop and Autopilot
+@pytest.mark.parametrize("flag, done", [("stay", []), ("asked", []), ("plan_rule", [SURE])])
+def test_on_stop_goes_into_no_dungeon_when_the_player_has_the_character(flag: str, done: list[int]) -> None:
+    g = Game()
+    stop = Stopped("take over", final=True)
+    setattr(stop, flag, True)
+    g.cuts[FIELD] = stop
+    text = "farm map=%d\non_stop\n  farm map=%d\n  say after\n" % (FIELD, SURE)
+    if not done:
+        text += "  dungeon\n  call more\n"
+    with pytest.raises(Stopped):
+        play(g, text + "end\nsub more\n  farm map=%d\nend\n" % LISTED)
+    assert maps(g)[1:] == done and any(line == "after" for line in g.lines)
+
+
+def test_the_day_script_keeps_the_plan_s_end_place_over_the_dungeon_s() -> None:
+    p: dict[str, Any] = {"trigger_sequences": {"before": {"steps": []},
+                                               "after": {"steps": [triggers.step("dungeon")]}}}
+    text = autopilot.day_script(p, "end_at hearthstone\nfarm map=%d\n" % FIELD,
+                                lambda a: autopilot.step_text(p, a), "the day of Hero")
+    main, _subs, on_stop = script.parse(text)
+    assert [n.kind for n in on_stop] == ["dungeon"]
+    assert [n.opts["end"] for n in main if n.kind == "end_at"] == [("hearthstone",)]

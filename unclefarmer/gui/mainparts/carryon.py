@@ -112,6 +112,10 @@ def _row_of(run: Run, key: str, item: Item) -> dict[str, Any]:
     place: Any = getattr(getattr(run, "bot", None), "start_place", None)
     if place and "start" not in row:       # lost before its first save: it still started where it started
         row = {**row, "start": [int(place[0]), int(place[1]), int(place[2]), getattr(run.bot, "start_name", None)]}
+    # (a run with dungeons lost before its first save: its day is kept all the same)
+    marks: Any = getattr(run, "day_marks", None)
+    if marks is not None:
+        row = {**row, **marks()}
     return {**row, **_bag_of(run)}         # (the bag it holds now is newer than the saved one: purchases)
 
 

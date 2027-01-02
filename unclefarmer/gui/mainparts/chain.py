@@ -166,11 +166,12 @@ class ChainMixin(FrameParts):
             self.fill_runs()
         _end, blocked = daily.plan(settings.load_app())
         st.advance = False
-        rows = [row for row in st.rows if row.do == "gather"] if blocked else st.rows
+        rows = [row for row in st.rows if row.do == "gather"] if blocked or st.gather_only else st.rows
         row = chain.next_row(rows, chain.done_today(), st.failed)
         if row is None:
+            why = _("The character chain is over: the day's farming is over.") if st.gather_only else None
             self.chain_over(_("The character chain is over: the day's farming is over (the drop time resets at "
-                              "{reset}).", reset=blocked) if blocked else None)
+                              "{reset}).", reset=blocked) if blocked else why)
             return
         self.refresh_games()             # the window's rows, for what it shows
         if st.lost_game and self.chain_gone(st):
@@ -471,7 +472,13 @@ class ChainMixin(FrameParts):
             return
         st.pid = run.pid
         completed = run.ended_by_itself and (st.current.do != "gather" or not run.failed)
-        what = chain.after_run(st, run.stop_event.is_set(), completed, run.game_lost, run.drop_spare, run.end_kind)
+        end_kind = run.end_kind
+        if getattr(run, "crossed_reset", False):
+            # the chain began on the day its dungeons left behind: nothing more of it farms, whatever the clock
+            st.gather_only = True
+            if not run.game_lost and end_kind in ("", "done", "refused"):
+                end_kind = "day_over"
+        what = chain.after_run(st, run.stop_event.is_set(), completed, run.game_lost, run.drop_spare, end_kind)
         if what == "wait":
             self.chain_note_lost(st, run)      # (a new try of this row carries on from there)
         if what == "wait" and not self.chain_revived(st.current.profile):

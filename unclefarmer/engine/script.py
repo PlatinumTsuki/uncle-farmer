@@ -1461,6 +1461,7 @@ class Runner:
     # Has on_stop's first top-level line got past its check (the game was still there as on_stop began)?
     # A game found lost at that very check is what the script's Stop was a symptom of (Run._body_place_back).
     ending_begun = False
+    no_dungeons = False           # on_stop's dungeons are left out (finish)
     # Did this script take the game's mute list (sound_mute, while no script held it)? Then its end puts the
     # Sound Silencer's saved list back (_give_mute_back). A script run inside one that already holds the
     # list shares that hold and leaves it to the one that began it. Class attribute: a bare Runner has it.
@@ -1873,6 +1874,10 @@ class Runner:
         quiet = not self._on_stop_farms()
         if quiet:
             self.bot.daily_done = True
+        # a stop that leaves the character to a player (come, home, take over) goes into no dungeon: the After
+        # farming list isn't run then either
+        cause: dict[str, Any] = self.ending or {}
+        self.no_dungeons = bool(cause.get("stay") or cause.get("asked"))
         try:
             try:
                 self.block(self.on_stop)
@@ -1880,6 +1885,7 @@ class Runner:
                 pass
             self._on_stop_over()
         finally:
+            self.no_dungeons = False
             self.bot.day_pending = self.bot.day_pending or pending
             if quiet:
                 # Back as it was, whether the stop time fell meanwhile or not: a stop that is due still ends what
@@ -1953,6 +1959,9 @@ class Runner:
         self.bot.check()
         if self.ending is not None and len(self.trail) == 1:
             self.ending_begun = True
+        if self.no_dungeons and dungeonday.dungeon_line(node, self.bot.map_id() if node.kind == "farm" else None):
+            self.bot.log(_("dungeon left out: this stop leaves the character to you"))
+            return
         deaths = 0
         while True:
             try:
@@ -2017,10 +2026,15 @@ class Runner:
 
     def _farming_loop_over(self, body: list[Node]) -> bool:
         """In a run with dungeons whose public farming is over: a loop with a public farm in it has had its last
-        turn (it would go round for ever, or do nothing), and the lines after it go on."""
+        turn (it would go round for ever, or do nothing), and the lines after it go on. The stop time is looked
+        at here too: the farm line may not be reached in a turn (an if, a level passed)."""
         b = self.bot
-        return (dungeonday.on(b) and bool(b.public_off)
-                and triggers.farms_public(triggers.called_from(body, self.subs), None, b.map_id()))
+        if not dungeonday.on(b):
+            return False
+        if not b.public_off and not (b.daily_stop_at and clock_for(b).time() >= b.daily_stop_at):
+            return False
+        return (triggers.farms_public(triggers.called_from(body, self.subs), None, b.map_id())
+                and dungeonday.over(b))
 
     def _do_repeat(self, node: Node, b: Bot, o: dict[str, Any]):
         frame = self.trail[-1]
@@ -2494,7 +2508,9 @@ class Runner:
             self._refusal(node.line, e)
             return
         except (DayOver, DropSpent) as e:
-            if not public:
+            # (out of potions, practising: the stop time took the potion stop's place, and ends the run as that
+            # would have - never on to the dungeons with none)
+            if not public or getattr(b, "_potions_stopped", False):
                 raise
             # the day's limit cuts this farm only: off the monsters, and the script goes on to its dungeons
             self._farm_ran()

@@ -19,7 +19,8 @@ from ...i18n import _
 from ... import stats
 from .. import (beasts, bosses, bosszone, chesthunt, chests, corpses, dungeonday, dungeonhold, freewalk, gearthrow, hazards,
                keyslots, pets, poisonmap, refusals, restarts, secretroom, smith, teamhunt, teamlead, watchdog, xpcard, zonefarm)
-from .base import (MOVE_SHOT_REACH, DropSpent, GameLost, LosingFight, Respawned, Stopped, WrongCharacter, snap_map)
+from .base import (MOVE_SHOT_REACH, DayOver, DropSpent, GameLost, LosingFight, Respawned, Stopped, WrongCharacter,
+                   snap_map)
 from .parts import as_bot, EndPlace, Parts
 
 
@@ -358,7 +359,9 @@ class FarmingMixin(Parts):
             return
         self.farm_over_at = self.clock.time()     # (the line's farmed minutes stop here: script.position)
         if not dungeonday.over(as_bot(self)):     # (practising spends drop time)
-            self._practise_instead(gone.practise)
+            # (also after a dungeon's farm, which the daily stop didn't hold)
+            with dungeonday.armed(as_bot(self)):
+                self._practise_instead(gone.practise)
         raise gone
 
     def _practise_instead(self, kind: str) -> None:
@@ -1034,8 +1037,14 @@ class FarmingMixin(Parts):
         farm = (map_id, (float(me.get("x", 0)), float(me.get("y", 0))))     # where the trip comes back to
         used = chores.shares(chores.who(as_bot(self)))[1]
         try:
-            made, _where = chores.share_visit(as_bot(self), chores.config(self.p), back_to=farm)
+            with dungeonday.armed(as_bot(self)):   # (the room spends drop time, also on a trip from a dungeon)
+                made, _where = chores.share_visit(as_bot(self), chores.config(self.p), back_to=farm)
             self.log(_("shared arnebia {n} of {all} times today", n=made, all=chores.SHARES_A_DAY))
+        except (DayOver, DropSpent) as e:
+            if not (dungeonday.on(self) and getattr(self, "drop_free", False)):
+                raise                       # (a public farm: cut whole, by the line that farms it)
+            dungeonday.cut(as_bot(self), e)         # (the visit ends there; the dungeon's farm goes on)
+            chores.out_if_inside(as_bot(self))
         except Stopped as e:
             # the run's own end, not a visit that failed: Stop, gear nothing can mend, a player's home or come
             if (self.stop_event.is_set() or getattr(e, "final", False) or getattr(e, "gear_broken", False)

@@ -80,21 +80,25 @@ def stop(b: Bot) -> Stopped:
 @contextlib.contextmanager
 def armed(b: Bot) -> Generator[None]:
     """Around something that may spend drop time: the daily stop holds it. In a run with dungeons the stop is held
-    off everywhere else, so it cuts no sale, trip or dungeon."""
+    off everywhere else, so it cuts no sale, trip or dungeon. Also inside a dungeon's farm (drop_free): the secret
+    room it leaves for spends drop time."""
     if not on(b) or b.public_off:
         yield
         return
-    was = b.daily_done
-    b.daily_done = False
+    was, free = b.daily_done, bool(getattr(b, "drop_free", False))
+    b.daily_done, b.drop_free = False, False
     try:
         yield
+    except DayOver:
+        was = True          # (raised, so spent: what is tidied up on the way out isn't cut a second time)
+        raise
     finally:
-        b.daily_done = was
+        b.daily_done, b.drop_free = was, free
 
 
 def cut(b: Bot, e: Stopped) -> None:
-    """The day's limit met in the middle of a public farm, or of the chores, of a run with dungeons (e: DayOver
-    or DropSpent): public farming ends there, the run goes on."""
+    """The day's limit met in the middle of a public farm, of the chores or of a secret room trip, in a run with
+    dungeons (e: DayOver or DropSpent): public farming ends there, the run goes on."""
     b.public_off = b.public_off or (DROP if isinstance(e, DropSpent) else DAY)
     b.day_pending = False
     say(b)
@@ -102,6 +106,8 @@ def cut(b: Bot, e: Stopped) -> None:
 
 def leave_farm(b: Bot) -> None:
     """Off the monsters after a cut farm, as the end of a run would: what comes next may be a wait."""
+    from . import chores          # (chores imports this module)
+    chores.out_if_inside(b)       # (a stop that fell in the secret room: there is no walk out of one)
     hazards.require_out(b)
     watches = b.watches               # (off a poisoned map the stop rules are put by: they are the run's again)
     poisonmap.out_after_run(b)

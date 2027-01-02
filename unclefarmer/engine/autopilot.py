@@ -59,6 +59,9 @@ def _steps_text(p: dict[str, Any], stage: str, read: Callable[[str], str]) -> li
                                       step=triggers.what(action)))
             continue
         text = read(action).rstrip("\n")
+        if stage == "after" and action == "dungeon":
+            # (in on_stop, the dungeon's own end place would take the place of the plan's for the whole day)
+            text = "\n".join(line for line in text.splitlines() if not line.startswith("end_at "))
         if stage == "after" and farms(text):
             out.append(pad + "# " + _("left out: {step} farms, and the day's farming may be over by then",
                                       step=triggers.what(action)))

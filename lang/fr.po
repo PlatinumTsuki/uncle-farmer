@@ -9342,6 +9342,9 @@ msgstr "drop : le temps de drop qu'il me reste aujourd'hui."
 msgid "dungeon - you leave by its chest, not on foot"
 msgstr "donjon - on en sort par son coffre, pas à pied"
 
+msgid "dungeon left out: this stop leaves the character to you"
+msgstr "donjon laissé de côté : après cet arrêt, le personnage est à vous"
+
 msgid "dying at {village}: the game brings us back right next to its guards"
 msgstr "morts à {village} : le jeu nous ramène juste à côté de ses gardes"
 

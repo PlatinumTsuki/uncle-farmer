@@ -250,6 +250,7 @@ class State:
     # places kept in the file for a new try alone, as kept then: taken away when the chain ends first
     own_places: dict[str, dict[str, Any]] = field(default_factory=lambda: dict[str, dict[str, Any]]())
     put_off: set[str] = field(default_factory=lambda: set[str]())    # characters put at the end once (put_at_end)
+    gather_only: bool = False          # a row's dungeons took the chain past the reset: nothing more farms
     lost_game: bool = False            # its game was lost with the row given up: another one for the next row
     opening: float = 0.0               # ... waited for since then
     since: float = 0.0                 # when the phase began (the watch's clock)

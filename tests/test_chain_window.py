@@ -297,6 +297,23 @@ def test_the_daily_stop_ends_the_chain_with_its_own_reason(later: list[Any]) -> 
     assert f.chain_state is None and any("the day's farming is over" in s for s in f.said)
 
 
+@pytest.mark.parametrize("gathers, kind", [(False, "day_over"), (True, "day_over"), (True, "")])
+def test_a_row_whose_dungeons_passed_the_reset_farms_nothing_more(later: list[Any], gathers: bool,
+                                                                  kind: str) -> None:
+    rows = [*ROWS, chain.Row("Ann\x1fS1\x1f3", "gather")] if gathers else ROWS
+    chain.save(rows, "stay")
+    f = Frame(A)
+    f.start_chain()
+    go(later)
+    # (the new day: nothing is blocked, and no character has a mark; a safety stop keeps its own end)
+    ended(f, later, crossed_reset=True, ended_by_itself=True, end_kind=kind)
+    assert B not in [profile for _pid, profile in f.logged_out] and B not in chain.done_today()
+    if not gathers:
+        assert f.chain_state is None and any("the day's farming is over" in s for s in f.said)
+    else:
+        assert f.chain_state is not None and f.chain_state.current == rows[2]
+
+
 def test_drop_time_already_used_up_counts_as_done(later: list[Any]) -> None:
     f = going(later)
     ended(f, later, end_kind="done")

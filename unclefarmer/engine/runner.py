@@ -159,7 +159,10 @@ class Run(threading.Thread):
         self.before_farming_done = False  # the Character settings' before-farming triggers ran (once a run)
         self.after_farming_done = False   # the Character settings' after-farming triggers ran (once a run)
         self.refused_start: Stopped | None = None   # farming refused before the game was joined: chores first
-        self.public_day = ""         # the game day a run with dungeons started on (engine/dungeonday.py)
+        # the game day a run with dungeons started on, with the daily stop on (engine/dungeonday.py), and whether
+        # it ended on a later one
+        self.public_day = ""
+        self.crossed_reset = False
         self.schedule: tuple[str, str] | None = None   # (schedule id, occurrence) when a schedule started it
         self.server_waited = 0.0     # seconds a scheduled start waited for the server before it got in
         self.clock = clock
@@ -471,10 +474,18 @@ class Run(threading.Thread):
             self.why = self._crashed(e)
             self.failed = self.trouble = True
             self.ended_by_itself = False
-        if (getattr(self.bot, "public_off", "") == dungeonday.DAY and self.ended_by_itself and not self.end_kind
-                and daily.game_day() != self.public_day):
-            self.end_kind = "day_over"      # (its dungeons took it past the reset: a chain farms nothing more)
+        self._note_the_reset()
         self.drop_spare = self._drop_spare()
+
+    def _note_the_reset(self) -> None:
+        """A run with dungeons that they took past the reset, whether or not a public line met the day's limit:
+        its day is over, as the daily stop would have had it (a character chain farms nothing more). A run that
+        stopped for safety keeps its own end, so that its alarm still rings (crossed_reset tells the chain)."""
+        self.crossed_reset = (dungeonday.on(self.bot) and bool(self.public_day)
+                              and daily.game_day() != self.public_day)
+        if (self.crossed_reset and not self.game_lost and not self.safety_stop
+                and self.end_kind in ("", "done", "refused")):
+            self.end_kind = "day_over"
 
     def _drop_spare(self) -> float | None:
         """A character chain's row that ended by itself: the drop time it left past the time kept
@@ -484,7 +495,7 @@ class Run(threading.Thread):
         bot = self.bot
         if not getattr(self, "in_chain", False) or bot is None or not self.ended_by_itself or not self.farmed():
             return None
-        if getattr(bot, "public_off", "") == dungeonday.DAY:
+        if getattr(bot, "public_off", "") == dungeonday.DAY or getattr(self, "crossed_reset", False):
             return None                 # the day's farming is over: done, as a run the daily stop ended
         if self.safety_stop:
             return None                 # stopped for safety (deaths, potions, gear...): not "its plan ended early"
@@ -568,6 +579,8 @@ class Run(threading.Thread):
         if mixed:
             self._start_with_dungeons(bot, day_off)
         self._set_up(bot, snap, profile, found, agent, app)
+        if not mixed and self.refused_start is None and self._farms_dungeons_only(profile, snap_map(snap)):
+            self._hold_the_room(bot, app)     # (after the set-up: the farms have no stop time to count down to)
         return bot
 
     def _day_at_start(self, app: dict[str, Any]) -> tuple[dt.datetime | None, str | None, Stopped | None]:
@@ -616,10 +629,34 @@ class Run(threading.Thread):
         """A run with dungeons and public farming both (engine/dungeonday.py)."""
         bot.dungeons_too = True
         bot.daily_done = True                    # held off but around what spends drop time (dungeonday.armed)
-        self.public_day = daily.game_day()
+        self.public_day = daily.game_day() if daily.stop_clock(settings.load_app()) else ""
         if day_off:
             bot.public_off = dungeonday.DAY
             dungeonday.say(bot)
+
+    def _farms_dungeons_only(self, p: dict[str, Any], here: int | None) -> bool:
+        """A run with farm lines, all on confirmed dungeons: those are held to neither the drop time nor the daily
+        stop, but the secret room visits a farm makes (its chores, a share, practice out of potions) are."""
+        dungeons, public = self._dungeon_work(p, here)
+        if public or not dungeons or getattr(self, "kind", "") == "trigger" or self._carrying_on_after_list():
+            return False
+        try:
+            main, subs, on_stop = parse(self.text)
+        except (ScriptError, ValueError):
+            return False
+        return any(node.kind == "farm" for node in dungeonday.every([*main, *on_stop], subs))
+
+    def _hold_the_room(self, bot: Bot, app: dict[str, Any]) -> None:
+        """A run that farms dungeons only (_farms_dungeons_only): held as one with dungeons and public farming,
+        so that the stop and the drop time hold the secret room. It has no public farming to speak of."""
+        day_end, blocked = daily.plan(app)
+        self._start_with_dungeons(bot, False)
+        bot.public_said = True
+        if blocked:
+            bot.public_off = dungeonday.DAY
+        elif day_end is not None:
+            bot.daily_stop_at = day_end.timestamp()
+            bot.daily_reset = daily.reset_clock()
 
     def _refuse_for_the_day(self, refusal: Stopped) -> None:
         """A run that may not farm today: refused at once, or - with the day's chores to do - after them."""
@@ -1825,12 +1862,22 @@ class Run(threading.Thread):
 
     def _take_public_off(self, row: dict[str, Any]) -> None:
         """A run with dungeons whose public farming was over: it stays over for the run carried on, also when
-        what is left of it has no dungeon any more (it must not farm past the time the player keeps)."""
+        what is left of it has no dungeon any more (it must not farm past the time the player keeps). Nor does
+        one that started on an earlier game day farm on the new one: the reset passed during its dungeons."""
         off: Any = row.get("public_off")
+        began: Any = row.get("public_day")
         bot = self.bot
-        if bot is not None and off in (dungeonday.DAY, dungeonday.DROP):
-            if not dungeonday.on(bot):
-                self._start_with_dungeons(bot, False)
+        if bot is None:
+            return
+        if not isinstance(began, str):
+            began = ""
+        if off not in (dungeonday.DAY, dungeonday.DROP):
+            off = dungeonday.DAY if began and began != daily.game_day() else ""
+        if (off or began) and not dungeonday.on(bot):
+            self._start_with_dungeons(bot, False)
+        if began:
+            self.public_day = began
+        if off:
             bot.public_off = off
             dungeonday.say(bot)
 
@@ -1907,9 +1954,7 @@ class Run(threading.Thread):
         without: list[str] = getattr(self.bot, "practising_without", [])
         if without:                # out of potions, practising: a run carried on stops for them again
             row["potions_out"] = list(without)
-        off: str = getattr(self.bot, "public_off", "")
-        if off:
-            row["public_off"] = off
+        row.update(self.day_marks())
         bag = resume.bag_row(self.bot)
         if bag is not None:        # the bag the run began with: what was already in it is not the run's
             row["bag_start"] = bag
@@ -1922,6 +1967,18 @@ class Run(threading.Thread):
         if tally is not None:      # the first part's start names the whole run's parts
             row["chain"] = tally.chain or stats.start_stamp(tally.started)
         return row
+
+    def day_marks(self) -> dict[str, str]:
+        """What the run's place keeps of the day for a run with dungeons (engine/dungeonday.py): the game day
+        it started on, and that its public farming is over. {} for any other run."""
+        marks: dict[str, str] = {}
+        off: str = getattr(self.bot, "public_off", "")
+        if off:
+            marks["public_off"] = off
+        day: str = getattr(self, "public_day", "")
+        if day and dungeonday.on(self.bot):
+            marks["public_day"] = day
+        return marks
 
     def _keep_before_script(self, script: Runner) -> None:
         """The run's place saved before the day's chores: the Before farming list is over (or was

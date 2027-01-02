@@ -9216,6 +9216,9 @@ msgstr "drop: Bugün kalan ganimet süresini bildirir."
 msgid "dungeon - you leave by its chest, not on foot"
 msgstr "zindan - yürüyerek değil, sandığıyla çıkılır"
 
+msgid "dungeon left out: this stop leaves the character to you"
+msgstr "zindan atlandı: bu duruş karakteri size bırakıyor"
+
 msgid "dying at {village}: the game brings us back right next to its guards"
 msgstr ""
 "{village} içinde ölünüyor: oyun bizi tam muhafızlarının yanında diriltir"

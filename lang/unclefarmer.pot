@@ -8738,6 +8738,9 @@ msgstr ""
 msgid "dungeon - you leave by its chest, not on foot"
 msgstr ""
 
+msgid "dungeon left out: this stop leaves the character to you"
+msgstr ""
+
 msgid "dying at {village}: the game brings us back right next to its guards"
 msgstr ""
 

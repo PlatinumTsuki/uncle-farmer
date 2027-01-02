@@ -9331,6 +9331,9 @@ msgstr "drop: cuánto tiempo de caída de recompensas me queda hoy."
 msgid "dungeon - you leave by its chest, not on foot"
 msgstr "mazmorra: se sale por su cofre, no a pie"
 
+msgid "dungeon left out: this stop leaves the character to you"
+msgstr "mazmorra omitida: esta parada deja el personaje en tus manos"
+
 msgid "dying at {village}: the game brings us back right next to its guards"
 msgstr "muriendo en {village}: el juego nos devuelve justo junto a sus guardias"
 
