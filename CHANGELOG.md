@@ -17,7 +17,7 @@
 
 **A player attacking you is said** (untested in game)
 
-- New boxes under **Players who attack me** (Character settings, Fighting; off by default): **Say when a player attacks me** names a player, or the owner of a pet, whose casts hit or are dodged, once a minute each. **Go to town with the hearthstone when a player attacks me** leaves the farming map then, as for a lost fight, and ends the run after the third time within 30 minutes.
+- New boxes under **Players who attack me** (Character settings, Fighting; off by default): **Say when a player attacks me** names a player, or the owner of a pet, whose casts hit or are dodged, once a minute each. **Go to town with the hearthstone when a player attacks me** leaves the farming map then, as for a lost fight. These departures and the flees for low HP are counted together: the third of either within 30 minutes ends the run, and the reason it gives is that of the last one.
 
 **A lost internet connection is said as such**
 
