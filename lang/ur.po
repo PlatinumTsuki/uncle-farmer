@@ -726,6 +726,9 @@ msgstr "File dobara &parhein"
 msgid "&Refresh the market list"
 msgstr "Market ki &fehrist taaza karein"
 
+msgid "&Remember exits that took me elsewhere"
+msgstr "Jo exits mujhe kahin aur le gaye unhein &yaad rakhein"
+
 msgid "&Remind me that a run is paused"
 msgstr "Ruki hui run yaad &dilayein"
 
@@ -4804,6 +4807,9 @@ msgstr "Waqfa hai. Jari rakhne ke liye resume bhejein."
 
 msgid "Paused: {n} min, not counted"
 msgstr "Waqfa: {n} minute, gina nahi gaya"
+
+msgid "Pay a &fare only when it saves a long walk"
+msgstr "&Kiraya sirf tab dein jab lamba rasta chalne se bacha jaye"
 
 msgid "Pay at most this &entry fee (arnebia):"
 msgstr "Zyada se zyada itni &dakhla fee dein (arnebia):"
@@ -11290,6 +11296,11 @@ msgstr "laal"
 msgid "remembered: {names}"
 msgstr "yaad rakha: {names}"
 
+msgid ""
+"remembering that exit for {n} days, so later trips go another way - please report it: {row}"
+msgstr ""
+"yeh exit {n} din tak yaad rahega, agle safar doosre raaste se honge - meharbani kar ke report karein: {row}"
+
 msgid "removed from my list: {name}"
 msgstr "meri fehrist se hata diya: {name}"
 
@@ -14639,6 +14650,11 @@ msgstr "{map}: Action menu se nikal rahe hain"
 msgid "{map}: leaving through the {npc}"
 msgstr "{map}: {npc} ke zariye nikal rahe hain"
 
+msgid ""
+"{map}: no other way - taking the exit to {dest} again, though it led elsewhere before"
+msgstr ""
+"{map}: koi aur raasta nahi - {dest} wala exit dobara le raha hoon, halan ke pehle yeh kahin aur le gaya tha"
+
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map}: {npc} se {dest} ja rahe hain"
 
@@ -14646,6 +14662,9 @@ msgid ""
 "{map}: the exit to {dest} brought me round in a loop - planning without it"
 msgstr ""
 "{map}: {dest} wala exit mujhe chakkar mein ghuma kar wapas le aaya - is ke baghair raasta bana raha hoon"
+
+msgid "{map}: the exit to {dest} leads there again - forgotten"
+msgstr "{map}: {dest} wala exit phir wahin le jata hai - bhula diya"
 
 msgid ""
 "{map}: the exit to {dest} put me at {x},{y}, not at {ax},{ay} as the atlas says - please report it: {row}"

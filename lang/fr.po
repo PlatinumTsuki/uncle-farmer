@@ -728,6 +728,9 @@ msgstr "Re&lire le fichier"
 msgid "&Refresh the market list"
 msgstr "&Actualiser la liste du marché"
 
+msgid "&Remember exits that took me elsewhere"
+msgstr "&Retenir les sorties qui m'ont mené ailleurs"
+
 msgid "&Remind me that a run is paused"
 msgstr "&Rappeler qu'une partie est en pause"
 
@@ -4825,6 +4828,9 @@ msgstr "En pause. Envoyez resume pour reprendre."
 
 msgid "Paused: {n} min, not counted"
 msgstr "En pause : {n} min, non comptées"
+
+msgid "Pay a &fare only when it saves a long walk"
+msgstr "Ne payer un &billet que s'il évite une longue marche"
 
 msgid "Pay at most this &entry fee (arnebia):"
 msgstr "Payer au plus ces frais d'&entrée (arnebia) :"
@@ -11351,6 +11357,11 @@ msgstr "rouges"
 msgid "remembered: {names}"
 msgstr "mémorisé : {names}"
 
+msgid ""
+"remembering that exit for {n} days, so later trips go another way - please report it: {row}"
+msgstr ""
+"sortie retenue pour {n} jours : les prochains trajets passeront ailleurs - merci de la signaler : {row}"
+
 msgid "removed from my list: {name}"
 msgstr "retiré de ma liste : {name}"
 
@@ -14720,6 +14731,11 @@ msgstr "{map} : sortie par le menu Action"
 msgid "{map}: leaving through the {npc}"
 msgstr "{map} : sortie par le {npc}"
 
+msgid ""
+"{map}: no other way - taking the exit to {dest} again, though it led elsewhere before"
+msgstr ""
+"{map} : pas d'autre chemin - je reprends la sortie vers {dest}, qui avait mené ailleurs"
+
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map} : {npc} vers {dest}"
 
@@ -14727,6 +14743,9 @@ msgid ""
 "{map}: the exit to {dest} brought me round in a loop - planning without it"
 msgstr ""
 "{map} : la sortie vers {dest} m'a fait tourner en rond - nouveau calcul sans elle"
+
+msgid "{map}: the exit to {dest} leads there again - forgotten"
+msgstr "{map} : la sortie vers {dest} y mène de nouveau - oubliée"
 
 msgid ""
 "{map}: the exit to {dest} put me at {x},{y}, not at {ax},{ay} as the atlas says - please report it: {row}"

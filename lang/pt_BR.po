@@ -726,6 +726,9 @@ msgstr "Ler o arquivo de no&vo"
 msgid "&Refresh the market list"
 msgstr "&Atualizar a lista do mercado"
 
+msgid "&Remember exits that took me elsewhere"
+msgstr "&Lembrar das saídas que me levaram a outro lugar"
+
 msgid "&Remind me that a run is paused"
 msgstr "&Lembrar que uma execução está pausada"
 
@@ -4805,6 +4808,9 @@ msgstr "Pausado. Envie resume para continuar."
 
 msgid "Paused: {n} min, not counted"
 msgstr "Pausado: {n} min, não contabilizados"
+
+msgid "Pay a &fare only when it saves a long walk"
+msgstr "&Pagar passagem só quando poupar uma longa caminhada"
 
 msgid "Pay at most this &entry fee (arnebia):"
 msgstr "Pagar no máximo esta taxa de &entrada (arnebia):"
@@ -11299,6 +11305,11 @@ msgstr "vermelho"
 msgid "remembered: {names}"
 msgstr "memorizado: {names}"
 
+msgid ""
+"remembering that exit for {n} days, so later trips go another way - please report it: {row}"
+msgstr ""
+"vou lembrar dessa saída por {n} dias, para que as próximas viagens sigam outro caminho — informe este dado: {row}"
+
 msgid "removed from my list: {name}"
 msgstr "removido da minha lista: {name}"
 
@@ -14644,6 +14655,11 @@ msgstr "{map}: saindo pelo menu Ação"
 msgid "{map}: leaving through the {npc}"
 msgstr "{map}: saindo pelo {npc}"
 
+msgid ""
+"{map}: no other way - taking the exit to {dest} again, though it led elsewhere before"
+msgstr ""
+"{map}: não há outro caminho — usando de novo a saída para {dest}, embora antes tenha levado a outro lugar"
+
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map}: usando {npc} para ir a {dest}"
 
@@ -14651,6 +14667,9 @@ msgid ""
 "{map}: the exit to {dest} brought me round in a loop - planning without it"
 msgstr ""
 "{map}: a saída para {dest} me trouxe de volta ao mesmo lugar — planejando sem usá-la"
+
+msgid "{map}: the exit to {dest} leads there again - forgotten"
+msgstr "{map}: a saída para {dest} voltou a levar até lá — esquecida"
 
 msgid ""
 "{map}: the exit to {dest} put me at {x},{y}, not at {ax},{ay} as the atlas says - please report it: {row}"

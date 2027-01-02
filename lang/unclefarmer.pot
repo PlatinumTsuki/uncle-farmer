@@ -707,6 +707,9 @@ msgstr ""
 msgid "&Refresh the market list"
 msgstr ""
 
+msgid "&Remember exits that took me elsewhere"
+msgstr ""
+
 msgid "&Remind me that a run is paused"
 msgstr ""
 
@@ -4596,6 +4599,9 @@ msgid "Paused. Send resume to go on."
 msgstr ""
 
 msgid "Paused: {n} min, not counted"
+msgstr ""
+
+msgid "Pay a &fare only when it saves a long walk"
 msgstr ""
 
 msgid "Pay at most this &entry fee (arnebia):"
@@ -10631,6 +10637,10 @@ msgstr ""
 msgid "remembered: {names}"
 msgstr ""
 
+msgid ""
+"remembering that exit for {n} days, so later trips go another way - please report it: {row}"
+msgstr ""
+
 msgid "removed from my list: {name}"
 msgstr ""
 
@@ -13767,11 +13777,18 @@ msgstr ""
 msgid "{map}: leaving through the {npc}"
 msgstr ""
 
+msgid ""
+"{map}: no other way - taking the exit to {dest} again, though it led elsewhere before"
+msgstr ""
+
 msgid "{map}: taking the {npc} to {dest}"
 msgstr ""
 
 msgid ""
 "{map}: the exit to {dest} brought me round in a loop - planning without it"
+msgstr ""
+
+msgid "{map}: the exit to {dest} leads there again - forgotten"
 msgstr ""
 
 msgid ""

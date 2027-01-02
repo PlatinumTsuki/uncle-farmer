@@ -725,6 +725,9 @@ msgstr "Dosyayı yeniden &oku"
 msgid "&Refresh the market list"
 msgstr "Pazar listesini yenile (&R)"
 
+msgid "&Remember exits that took me elsewhere"
+msgstr "&Beni başka yere götüren çıkışları hatırla"
+
 msgid "&Remind me that a run is paused"
 msgstr "Duraklatılan bir çalışmayı &hatırlat"
 
@@ -4783,6 +4786,9 @@ msgstr "Duraklatıldı. Devam etmek için resume gönder."
 
 msgid "Paused: {n} min, not counted"
 msgstr "Duraklatma: {n} dk, sayılmadı"
+
+msgid "Pay a &fare only when it saves a long walk"
+msgstr "Yalnızca &uzun bir yürüyüşten kurtarınca yol ücreti öde"
 
 msgid "Pay at most this &entry fee (arnebia):"
 msgstr "&En fazla bu giriş ücretini öde (arnebia):"
@@ -11199,6 +11205,11 @@ msgstr "kırmızı"
 msgid "remembered: {names}"
 msgstr "hatırlandı: {names}"
 
+msgid ""
+"remembering that exit for {n} days, so later trips go another way - please report it: {row}"
+msgstr ""
+"bu çıkış {n} gün hatırlanacak, sonraki yolculuklar başka yoldan gidecek - lütfen bildir: {row}"
+
 msgid "removed from my list: {name}"
 msgstr "listemden çıkarıldı: {name}"
 
@@ -14516,12 +14527,20 @@ msgstr "{map}: Eylem menüsünden çıkılıyor"
 msgid "{map}: leaving through the {npc}"
 msgstr "{map}: {npc} üzerinden çıkılıyor"
 
+msgid ""
+"{map}: no other way - taking the exit to {dest} again, though it led elsewhere before"
+msgstr ""
+"{map}: başka yol yok - daha önce başka yere götürmesine rağmen {dest} çıkışı yine kullanılıyor"
+
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map}: {dest} için {npc} kullanılıyor"
 
 msgid ""
 "{map}: the exit to {dest} brought me round in a loop - planning without it"
 msgstr "{map}: {dest} çıkışı beni bir döngüde dolaştırdı - onsuz planlanıyor"
+
+msgid "{map}: the exit to {dest} leads there again - forgotten"
+msgstr "{map}: {dest} çıkışı yine oraya götürüyor - unutuldu"
 
 msgid ""
 "{map}: the exit to {dest} put me at {x},{y}, not at {ax},{ay} as the atlas says - please report it: {row}"

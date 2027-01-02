@@ -730,6 +730,9 @@ msgstr "&Leer el archivo otra vez"
 msgid "&Refresh the market list"
 msgstr "&Actualizar la lista del mercado"
 
+msgid "&Remember exits that took me elsewhere"
+msgstr "&Recordar las salidas que me llevaron a otro sitio"
+
 msgid "&Remind me that a run is paused"
 msgstr "&Recordarme que una ejecución está en pausa"
 
@@ -4822,6 +4825,9 @@ msgstr "En pausa. Envía resume para continuar."
 
 msgid "Paused: {n} min, not counted"
 msgstr "En pausa: {n} min, no se cuentan"
+
+msgid "Pay a &fare only when it saves a long walk"
+msgstr "Pagar un &billete solo si ahorra una larga caminata"
 
 msgid "Pay at most this &entry fee (arnebia):"
 msgstr "Pagar como máximo esta &entrada (arnebia):"
@@ -11350,6 +11356,11 @@ msgstr "roja"
 msgid "remembered: {names}"
 msgstr "recordados: {names}"
 
+msgid ""
+"remembering that exit for {n} days, so later trips go another way - please report it: {row}"
+msgstr ""
+"recordaré esa salida {n} días, para que los próximos viajes vayan por otro camino; por favor repórtalo: {row}"
+
 msgid "removed from my list: {name}"
 msgstr "quitado de mi lista: {name}"
 
@@ -14713,6 +14724,11 @@ msgstr "{map}: saliendo por el menú de acción"
 msgid "{map}: leaving through the {npc}"
 msgstr "{map}: saliendo a través del {npc}"
 
+msgid ""
+"{map}: no other way - taking the exit to {dest} again, though it led elsewhere before"
+msgstr ""
+"{map}: no hay otro camino; vuelvo a tomar la salida hacia {dest}, aunque antes me llevó a otro sitio"
+
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map}: tomando el {npc} hacia {dest}"
 
@@ -14720,6 +14736,9 @@ msgid ""
 "{map}: the exit to {dest} brought me round in a loop - planning without it"
 msgstr ""
 "{map}: la salida hacia {dest} me devolvió en círculo; planifico sin ella"
+
+msgid "{map}: the exit to {dest} leads there again - forgotten"
+msgstr "{map}: la salida hacia {dest} vuelve a llevar allí; olvidada"
 
 msgid ""
 "{map}: the exit to {dest} put me at {x},{y}, not at {ax},{ay} as the atlas says - please report it: {row}"
