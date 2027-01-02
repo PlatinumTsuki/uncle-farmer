@@ -316,10 +316,14 @@ def test_the_run_carried_on_and_its_chain_row_know_the_day() -> None:
     run.bot = as_bot(again)
     run._take_public_off({"public_off": "day"})                  # pyright: ignore[reportPrivateUsage]
     assert again.public_off == "day" and again.spoken
-    alone = Game(dungeons=False)
+    alone = Game(dungeons=False)                                 # its dungeon was done before the interruption
     run.bot = as_bot(alone)
-    run._take_public_off({"public_off": "day"})                  # pyright: ignore[reportPrivateUsage]
-    assert not alone.public_off
+    run._take_public_off({"public_off": "drop"})                 # pyright: ignore[reportPrivateUsage]
+    assert alone.public_off == "drop" and alone.dungeons_too and alone.daily_done
+    plain = Game(dungeons=False)
+    run.bot = as_bot(plain)
+    run._take_public_off({"path": []})                           # pyright: ignore[reportPrivateUsage]
+    assert not plain.public_off and not plain.dungeons_too
 
 
 @pytest.mark.parametrize("day, kind", [("2000-01-01", "day_over"), (None, "")])

@@ -1824,10 +1824,13 @@ class Run(threading.Thread):
         bot.start_name = name if isinstance(name, str) else None
 
     def _take_public_off(self, row: dict[str, Any]) -> None:
-        """A run with dungeons whose public farming was over: it stays over for the run carried on."""
+        """A run with dungeons whose public farming was over: it stays over for the run carried on, also when
+        what is left of it has no dungeon any more (it must not farm past the time the player keeps)."""
         off: Any = row.get("public_off")
         bot = self.bot
-        if bot is not None and dungeonday.on(bot) and off in (dungeonday.DAY, dungeonday.DROP):
+        if bot is not None and off in (dungeonday.DAY, dungeonday.DROP):
+            if not dungeonday.on(bot):
+                self._start_with_dungeons(bot, False)
             bot.public_off = off
             dungeonday.say(bot)
 
