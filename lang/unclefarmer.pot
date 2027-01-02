@@ -8725,6 +8725,10 @@ msgstr ""
 msgid "drop time used up"
 msgstr ""
 
+msgid ""
+"drop time used up: public farming is skipped, the dungeons are still done"
+msgstr ""
+
 msgid "drop time: {h} h {m} min left; farming stops in about {n} minutes"
 msgstr ""
 
@@ -10150,6 +10154,9 @@ msgstr ""
 
 msgid ""
 "not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
+msgstr ""
+
+msgid "not farming {map}: public farming is over for today"
 msgstr ""
 
 msgid "not farming {map}: the interrupted run had already done it"
@@ -11787,6 +11794,10 @@ msgstr ""
 
 msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
+msgstr ""
+
+msgid ""
+"the day's farming is over: public farming is skipped, the dungeons are still done"
 msgstr ""
 
 msgid ""
@@ -13686,6 +13697,9 @@ msgid "{item}: {why}, and the bag didn't show it - look in the bag"
 msgstr ""
 
 msgid "{job} didn't finish: {why}"
+msgstr ""
+
+msgid "{job} skipped: public farming is over for today"
 msgstr ""
 
 msgid ""

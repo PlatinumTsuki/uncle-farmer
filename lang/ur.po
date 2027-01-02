@@ -9264,6 +9264,11 @@ msgstr "drop time baqi {time}"
 msgid "drop time used up"
 msgstr "drop time khatam ho gaya"
 
+msgid ""
+"drop time used up: public farming is skipped, the dungeons are still done"
+msgstr ""
+"drop time khatam ho gaya: public maps par kheti chhor di jati hai, dungeons phir bhi kiye jate hain"
+
 msgid "drop time: {h} h {m} min left; farming stops in about {n} minutes"
 msgstr ""
 "drop time: {h} ghante {m} min baqi; kheti taqreeban {n} minute mein ruk jayegi"
@@ -10787,6 +10792,9 @@ msgid ""
 "not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
 msgstr ""
 "{map} par farm nahi: us ki zameen har jagah zehar deti hai aur wahan kuch humein nahi bachata - Poison Immunity activate karein, ya 'Fusion beast bator ladein' mein koi Fierce beast chunein"
+
+msgid "not farming {map}: public farming is over for today"
+msgstr "{map} par farming nahin: public maps par kheti aaj ke liye khatam hai"
 
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr "{map} par farming nahi: ruka hua run yeh pehle hi kar chuka tha"
@@ -12520,6 +12528,11 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 "aaj ki kheti khatam - drop ka waqt {reset} par reset hota hai; us ke baad dobara shuru karein"
+
+msgid ""
+"the day's farming is over: public farming is skipped, the dungeons are still done"
+msgstr ""
+"aaj ki kheti khatam: public maps par kheti chhor di jati hai, dungeons phir bhi kiye jate hain"
 
 msgid ""
 "the day's unfinished chores have had their tries for today: left until the next game day"
@@ -14549,6 +14562,9 @@ msgstr "{item}: {why}, aur bag mein nazar nahin aaya - bag dekhein"
 
 msgid "{job} didn't finish: {why}"
 msgstr "{job} poora nahi hua: {why}"
+
+msgid "{job} skipped: public farming is over for today"
+msgstr "{job} chhor diya: public maps par kheti aaj ke liye khatam hai"
 
 msgid ""
 "{keys} closes a game by force, after a question: the game in front when it is one of yours, otherwise the game selected in the list."

@@ -9316,6 +9316,11 @@ msgstr "tiempo de caída de recompensas restante {time}"
 msgid "drop time used up"
 msgstr "tiempo de caída de recompensas agotado"
 
+msgid ""
+"drop time used up: public farming is skipped, the dungeons are still done"
+msgstr ""
+"tiempo de caída de recompensas agotado: se omite el farmeo en mapas públicos; las mazmorras se siguen haciendo"
+
 msgid "drop time: {h} h {m} min left; farming stops in about {n} minutes"
 msgstr ""
 "tiempo de caída de recompensas: quedan {h} h {m} min; el farmeo se detiene en unos {n} minutos"
@@ -10846,6 +10851,9 @@ msgid ""
 "not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
 msgstr ""
 "no farmeo {map}: su suelo envenena en todas partes y nada nos protege allí; activa la Inmunidad al veneno o elige una bestia Fierce en Pelear como bestia de fusión"
+
+msgid "not farming {map}: public farming is over for today"
+msgstr "no se farmea {map}: el farmeo en mapas públicos ha terminado por hoy"
 
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr "no farmeo {map}: la ejecución interrumpida ya lo había hecho"
@@ -12579,6 +12587,11 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 "el farmeo del día terminó: el tiempo de caída de recompensas se reinicia a las {reset}; empieza de nuevo después"
+
+msgid ""
+"the day's farming is over: public farming is skipped, the dungeons are still done"
+msgstr ""
+"el farmeo del día terminó: se omite el farmeo en mapas públicos; las mazmorras se siguen haciendo"
 
 msgid ""
 "the day's unfinished chores have had their tries for today: left until the next game day"
@@ -14625,6 +14638,9 @@ msgstr "{item}: {why}, y la bolsa no lo mostró; mira en la bolsa"
 
 msgid "{job} didn't finish: {why}"
 msgstr "{job} no terminó: {why}"
+
+msgid "{job} skipped: public farming is over for today"
+msgstr "{job} omitido: el farmeo en mapas públicos ha terminado por hoy"
 
 msgid ""
 "{keys} closes a game by force, after a question: the game in front when it is one of yours, otherwise the game selected in the list."

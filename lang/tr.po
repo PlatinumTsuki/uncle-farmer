@@ -9201,6 +9201,11 @@ msgstr "kalan ganimet süresi {time}"
 msgid "drop time used up"
 msgstr "ganimet süresi bitti"
 
+msgid ""
+"drop time used up: public farming is skipped, the dungeons are still done"
+msgstr ""
+"ganimet süresi bitti: herkese açık haritalardaki farm atlanıyor, zindanlar yine de yapılıyor"
+
 msgid "drop time: {h} h {m} min left; farming stops in about {n} minutes"
 msgstr ""
 "ganimet süresi: {h} sa {m} dk kaldı; farm yaklaşık {n} dakika içinde duracak"
@@ -10700,6 +10705,9 @@ msgid ""
 "not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
 msgstr ""
 "{map} farmlanmıyor: zemini her yerde zehirliyor ve orada bizi koruyan hiçbir şey yok - Zehir Bağışıklığı'nı etkinleştir ya da Dövüşte füzyon canavarı altında bir Fierce canavar seç"
+
+msgid "not farming {map}: public farming is over for today"
+msgstr "{map} farmlanmıyor: herkese açık haritalardaki farm bugünlük bitti"
 
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr "{map} farmlanmıyor: yarıda kalan çalışma orayı zaten yapmıştı"
@@ -12414,6 +12422,11 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 "günün farmı bitti - ganimet süresi {reset} saatinde sıfırlanır; ondan sonra yeniden başlat"
+
+msgid ""
+"the day's farming is over: public farming is skipped, the dungeons are still done"
+msgstr ""
+"günün farmı bitti: herkese açık haritalardaki farm atlanıyor, zindanlar yine de yapılıyor"
 
 msgid ""
 "the day's unfinished chores have had their tries for today: left until the next game day"
@@ -14429,6 +14442,9 @@ msgstr "{item}: {why} ve çanta bunu göstermedi - çantaya bak"
 
 msgid "{job} didn't finish: {why}"
 msgstr "{job} tamamlanmadı: {why}"
+
+msgid "{job} skipped: public farming is over for today"
+msgstr "{job} atlandı: herkese açık haritalardaki farm bugünlük bitti"
 
 msgid ""
 "{keys} closes a game by force, after a question: the game in front when it is one of yours, otherwise the game selected in the list."

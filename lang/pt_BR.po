@@ -9279,6 +9279,11 @@ msgstr "tempo de coleta restante: {time}"
 msgid "drop time used up"
 msgstr "tempo de coleta esgotado"
 
+msgid ""
+"drop time used up: public farming is skipped, the dungeons are still done"
+msgstr ""
+"tempo de coleta esgotado: o farm em mapas públicos é pulado, as masmorras ainda são feitas"
+
 msgid "drop time: {h} h {m} min left; farming stops in about {n} minutes"
 msgstr ""
 "tempo de coleta: restam {h} h e {m} min; a coleta para em cerca de {n} minutos"
@@ -10795,6 +10800,9 @@ msgid ""
 "not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
 msgstr ""
 "não vou coletar em {map}: o chão envenena em toda parte e nada nos protege lá - ative Poison Immunity ou escolha uma besta Fierce em Lutar como besta de fusão"
+
+msgid "not farming {map}: public farming is over for today"
+msgstr "sem farm em {map}: o farm em mapas públicos terminou por hoje"
 
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr "não vou farmar {map}: a execução interrompida já tinha feito isso"
@@ -12528,6 +12536,11 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 "a coleta de hoje terminou — o tempo de coleta reinicia às {reset}; comece novamente depois desse horário"
+
+msgid ""
+"the day's farming is over: public farming is skipped, the dungeons are still done"
+msgstr ""
+"a coleta de hoje terminou: o farm em mapas públicos é pulado, as masmorras ainda são feitas"
 
 msgid ""
 "the day's unfinished chores have had their tries for today: left until the next game day"
@@ -14557,6 +14570,9 @@ msgstr "{item}: {why}, e a bolsa não mostrou - veja na bolsa"
 
 msgid "{job} didn't finish: {why}"
 msgstr "{job} não foi concluído: {why}"
+
+msgid "{job} skipped: public farming is over for today"
+msgstr "{job} pulado: o farm em mapas públicos terminou por hoje"
 
 msgid ""
 "{keys} closes a game by force, after a question: the game in front when it is one of yours, otherwise the game selected in the list."

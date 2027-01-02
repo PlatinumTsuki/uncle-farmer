@@ -9327,6 +9327,11 @@ msgstr "temps de drop restant {time}"
 msgid "drop time used up"
 msgstr "temps de drop épuisé"
 
+msgid ""
+"drop time used up: public farming is skipped, the dungeons are still done"
+msgstr ""
+"temps de drop épuisé : le farming sur les cartes publiques est ignoré, les donjons sont quand même faits"
+
 msgid "drop time: {h} h {m} min left; farming stops in about {n} minutes"
 msgstr ""
 "temps de drop : {h} h {m} min restantes ; fin du farming dans environ {n} minutes"
@@ -10846,6 +10851,10 @@ msgid ""
 "not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
 msgstr ""
 "pas de farm sur {map} : son sol empoisonne partout et rien ne nous y protège - activez Poison Immunity, ou choisissez une fusion beast Fierce dans « Combattre en fusion beast »"
+
+msgid "not farming {map}: public farming is over for today"
+msgstr ""
+"pas de farming sur {map} : le farming sur les cartes publiques est terminé pour aujourd'hui"
 
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr "pas de farming sur {map} : la partie interrompue l'avait déjà fait"
@@ -12586,6 +12595,11 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 "le farming du jour est terminé - le temps de drop se remet à zéro à {reset} ; relancez après"
+
+msgid ""
+"the day's farming is over: public farming is skipped, the dungeons are still done"
+msgstr ""
+"le farming du jour est terminé : le farming sur les cartes publiques est ignoré, les donjons sont quand même faits"
 
 msgid ""
 "the day's unfinished chores have had their tries for today: left until the next game day"
@@ -14631,6 +14645,10 @@ msgstr "{item} : {why}, et le sac ne l'a pas montré - regardez dans le sac"
 
 msgid "{job} didn't finish: {why}"
 msgstr "{job} n'a pas abouti : {why}"
+
+msgid "{job} skipped: public farming is over for today"
+msgstr ""
+"{job} ignoré : le farming sur les cartes publiques est terminé pour aujourd'hui"
 
 msgid ""
 "{keys} closes a game by force, after a question: the game in front when it is one of yours, otherwise the game selected in the list."
