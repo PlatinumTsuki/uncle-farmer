@@ -195,6 +195,7 @@ class Run(threading.Thread):
         self.transfer_job: object = None  # ... and which transfer's (gui/mainparts/transfer.py)
         self.drop_spare: float | None = None   # ... its drop time left past the kept time, at its end
         self.safety_stop = False         # it ended on trouble, not on its plan's own end (deaths, potions, gear, HP...)
+        self.expected_end = False        # ... though it ended as it was meant to (drop time, the day, a player asked)
         self.stage = ""                  # "after" once the After farming list is under way (kept with the run's place)
         self.after_done: list[str] = []  # the After farming steps that are over, in order (kept with the place)
         self.carried_in_after = False    # carried on from inside the After list: no farming, only what is left of it
@@ -385,6 +386,8 @@ class Run(threading.Thread):
             self.log(reason, speak=True)
         except Stopped as e:
             self.safety_stop = not getattr(e, "plan_rule", False)
+            self.expected_end = (isinstance(e, DayOver) or getattr(e, "normal_end", False) is True
+                                 or getattr(e, "asked", False) is True)
             self.end_kind = str(getattr(e, "chain_end", "") or "")
             held = bool(getattr(self.bot, "held_inside", False))     # waiting in a dungeon (dungeonhold)
             if not self.end_kind and (getattr(e, "stay", False) or getattr(e, "asked", False) or held):

@@ -48,7 +48,7 @@ KEPT = frozenset({"stop_when", "end_at", "keep_drop", "keep_level", "triggers", 
                   "login"})
 OPENS = frozenset({"repeat", "while", "if", "call"})   # lines with a block of their own to go into
 ON_STOP = "on_stop"                 # the key of a row saved once the script's own lines are over (on_stop_cause)
-STOP_FLAGS = ("final", "stay", "asked", "plan_rule")     # what a Stopped says of how the run ends (botparts.base)
+STOP_FLAGS = ("final", "stay", "asked", "plan_rule", "normal_end")   # what a Stopped says of how the run ends (botparts.base)
 ON_PURPOSE = "on_purpose"           # in the ON_STOP key: the script's lines were ended by a rule, the day's stop or a call
 MESSAGE_MOST = 300                  # characters of the stop's words kept in a row
 
@@ -190,7 +190,7 @@ def on_stop_cause(row: dict[str, Any]) -> dict[str, Any] | None:
       path    where in on_stop the run was: its frames (the lines of an on_stop block that is done
               give one frame, past its last line)
       and, for "stopped" only and each only when it was so: message (what the stop said), final,
-      stay, asked, plan_rule (the stop's own flags), chain_end (what a character chain does next) and
+      stay, asked, plan_rule, normal_end (the stop's own flags), chain_end (what a character chain does next) and
       on_purpose (the lines were ended by a rule, the day's stop or a call, not by trouble)."""
     raw: Any = row.get(ON_STOP)
     if not isinstance(raw, dict):

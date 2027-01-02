@@ -1060,7 +1060,9 @@ class FarmingMixin(Parts):
         self.log(_("drop time is nearly used up ({m} min left) - going somewhere safe and stopping",
                    m=max(0, int(left // 60))), speak=True)
         self.finish()
-        raise Stopped(_("drop time used up"))
+        stop = Stopped(_("drop time used up"))
+        stop.normal_end = True
+        raise stop
 
     def drop_to_farm(self, sheet: dict[str, Any]) -> tuple[float, float] | None:
         """(drop time left, seconds of it still to farm) from the sheet: what is left past the

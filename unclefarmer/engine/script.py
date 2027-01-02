@@ -1579,6 +1579,8 @@ class Runner:
                 cause["chain_end"] = end
             # ended on purpose - a rule, the day's stop, a player's call - not on trouble that may be a
             # sign of a game gone bad (a dead server, a frozen game): see Run._body_place_back
+            if isinstance(stop, DayOver):
+                cause["normal_end"] = True      # (the class is not kept in a row)
             if isinstance(stop, DayOver) or cause.get("plan_rule") or cause.get("stay") or cause.get("asked") or end:
                 cause[resume.ON_PURPOSE] = True
         self.ending = cause
@@ -1588,7 +1590,7 @@ class Runner:
         """The Stopped that ended the script's lines, made again from a row (its class is not kept: the end of a
         run only reads its words and flags)."""
         again = Stopped(cause.get("message") or _("script stopped itself"), final=cause.get("final") is True)
-        for flag in ("stay", "asked", "plan_rule"):
+        for flag in ("stay", "asked", "plan_rule", "normal_end"):
             if cause.get(flag) is True:
                 setattr(again, flag, True)
         end = cause.get("chain_end")

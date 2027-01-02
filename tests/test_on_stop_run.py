@@ -224,6 +224,7 @@ def test_an_older_row_loads_and_survives_a_save_unchanged() -> None:
     ({"stay": True}, False, "called_away", True),
     ({"asked": True}, False, "called_away", True),
     ({"chain_end": "done"}, True, "done", True),
+    ({"normal_end": True}, True, "", True),            # the drop time used up: expected, no alarm for it
 ])
 def test_a_stop_carried_on_in_on_stop_ends_the_run_as_it_would_have(monkeypatch: pytest.MonkeyPatch, flags: dict[str, Any],
                                                                       by_itself: bool, kind: str, safety: bool) -> None:
@@ -232,6 +233,7 @@ def test_a_stop_carried_on_in_on_stop_ends_the_run_as_it_would_have(monkeypatch:
     again = play(monkeypatch, TEXT, row=first.row)
     assert again.said == ["s1", "s2"]
     assert again.run.ended_by_itself is by_itself and again.run.end_kind == kind and again.run.safety_stop is safety
+    assert again.run.expected_end is bool(flags.get("normal_end") or flags.get("asked"))
     assert again.run.why == "the rule fired"
     assert again.bot.defend_calls == 1                    # (guarded, as when the Stop is not carried on)
     assert (again.bot.finish_calls == 1) is not flags.get("stay", False)
