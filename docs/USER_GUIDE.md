@@ -2825,6 +2825,10 @@ If no stopping limit is set, Uncle Farmer tells you. Once a run finishes, the re
 
 Both time values update while the Results window is open.
 
+### Why a run stopped
+
+Once a run is over, its report has a line **Stopped:** with the reason, in the words that were said at the time: the plan's end, Stop, no potions left, a lost game and so on. Past runs keep it. A run still going has none, and neither do several runs added up, such as a day or a week, nor runs saved by an older version.
+
 ### Understanding your earnings
 
 The Results window separates your farming income from the cost of supplies.

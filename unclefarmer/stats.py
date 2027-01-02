@@ -445,6 +445,7 @@ class Tally:
         self.clock = clock
         self.started = self.clock.time()
         self.ended: float | None = None
+        self.why = ""                    # why the run stopped, as it was said (set as the run ends)
         self.main = tool or FARMING      # what the run is: the activity its own record is about
         # A run carried on after an interruption (engine/resume.py): the start of its first part,
         # written into each record so the parts can be added up (whole_run)
@@ -1029,6 +1030,8 @@ class Tally:
             rec["shard_value"] = sum(v * self.prices.get(n.lower(), 0) for n, v in picked.items() if is_shard(n))
         else:
             rec["tool"] = key
+        if key == self.main and self.why:
+            rec["why"] = self.why        # (the run's own record alone: its jobs didn't end it)
         if key == self.main:
             paused = self.paused_s + (end - self.since if self.doing is None else 0.0)
             rec["paused_minutes"] = round(paused / 60.0, 1)
@@ -1728,7 +1731,10 @@ def whole_run(r: Record) -> tuple[Record, int]:
              and x.get("start") != r.get("start")]
     if not parts:
         return r, 1
-    return add_up([*parts, r]), len(parts) + 1
+    total = add_up([*parts, r])
+    if r.get("why"):
+        total["why"] = r["why"]          # why the run as a whole stopped: what its last part says
+    return total, len(parts) + 1
 
 
 def add_up(results: Iterable[Record]) -> Record:
@@ -1907,6 +1913,14 @@ def _time_lines(r: Record) -> list[str]:
     if r.get("paused_minutes"):
         out.append(_("Paused: {n} min, not counted", n=_n(r["paused_minutes"])))
     return out
+
+
+def _why_lines(r: Record) -> list[str]:
+    """Why a run stopped, as it was said then. None for a run still going, one that never got to its
+    end, records from before it was kept and several runs added up."""
+    why = r.get("why")
+    words = " ".join(why.split()) if isinstance(why, str) else ""
+    return [_("Stopped: {why}", why=words)] if words else []
 
 
 def _zone_words(r: Record, time_inside: str) -> dict[str, str]:
@@ -2096,7 +2110,7 @@ def report(r: Record, title: str) -> str:
     if r.get("kind") == TOOL:
         return _tool_report(r, title)
     m = _num(r.get("farm_minutes"))         # what "an hour" is worked out from: the farming time
-    lines = [title] + _time_lines(r)
+    lines = [title] + _time_lines(r) + _why_lines(r)
     head = len(lines)
 
     def line(label: str, v: float) -> None:
@@ -2166,6 +2180,7 @@ def _tool_report(r: Record, title: str) -> str:
         lines.append(_("Runs: {n}", n=r["runs"]))
     if r.get("assistant_kills"):
         lines.append(_("Monsters killed by the secret room assistant: {n}", n=r["assistant_kills"]))
+    lines += _why_lines(r)
     head = len(lines)
     for label, k in ((_("Arnebia"), "arnebia"), (_("Contribution"), "contribution"),
                      (_("Experience"), "experience")):
@@ -2207,7 +2222,10 @@ def report_tools(results: Iterable[Record], title: str) -> str:
         return title + "\n" + _("No other jobs.")
     parts = [title]
     for key in sorted(by, key=lambda k: (names.get(k) or tool_name(k)).lower()):
-        parts.append(_tool_report(add_up(by[key]), names.get(key) or tool_name(key)))
+        total = add_up(by[key])
+        if len(by[key]) == 1 and by[key][0].get("why"):
+            total["why"] = by[key][0]["why"]        # (one run: why it stopped; several added up have none)
+        parts.append(_tool_report(total, names.get(key) or tool_name(key)))
     return "\n\n".join(parts)
 
 

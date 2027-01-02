@@ -1853,6 +1853,7 @@ class Run(threading.Thread):
             bot.__dict__["_once"] = "end"
         if self.tally:
             self._last_readings(bot)
+            self.tally.why = reason          # kept in the run's record: the Results window says it
             try:
                 self.tally.finish(bot)
             except Exception as e:

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Why each run stopped, in the Results**
+
+- The report of a run now has a line **Stopped:** with the reason, as it was said when the run ended. It is kept with the results, so the Results window shows it for past runs too; several runs added up have none.
+
 **A second try at a corpse an attack cut off** (untested in game)
 
 - A new box, **One extra try at a corpse an attack cut off** (Character settings, Fighting; off by default): a walk to a corpse or a harvest cut by an attack is taken up once more after the fight, while the corpse is fresh.
