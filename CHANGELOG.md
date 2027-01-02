@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**A game without the agent is said at Start**
+
+- When Start finds no game while a Mist World runs without the agent, Uncle Farmer says so and what to do: close and reopen the game, install the agent, or wait while the game starts.
+
 **Skip one scheduled time** (untested in game)
 
 - In **Run, Schedules**, a schedule waiting for its game has a button and a menu entry **Skip this time**: only that time is skipped, and the next ones run as before.

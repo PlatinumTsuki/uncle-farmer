@@ -208,6 +208,11 @@ def own_choice(frame: Any, signed_out: list[int]) -> list[int]:
     return [pid for pid in signed_out if pid in ours and pid not in hand][:1]
 
 
+def no_game_text(frame: Any) -> str:
+    """A start found no game to run in: why, when a Mist World is running without the agent."""
+    return agentfix.unlinked_text(getattr(frame, "opened_games", ())) or _("No game with the agent is running.")
+
+
 def saved_account(profile: str | None) -> str:
     """The saved account this character was last seen on, in lower case; "" when none is known."""
     email = settings.load_profile(profile).get("login_email") if profile else None
@@ -905,7 +910,7 @@ class RunsMixin(FrameParts):
                 self.say(waiting)
                 return waiting if remote else None
         if pid is None:
-            self.say(_("No game with the agent is running."))
+            self.say(no_game_text(self))
             return None
         busy = game_busy(self, pid, profile)
         if busy is not None:
@@ -960,7 +965,7 @@ class RunsMixin(FrameParts):
         if pid is None:
             pid = self.selected_pid()
         if pid is None:
-            self.say(_("No game with the agent is running."))
+            self.say(no_game_text(self))
             return False
         if pid in self.runs:
             self.say(_("Stop the bot first."))

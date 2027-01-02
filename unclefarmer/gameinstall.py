@@ -140,6 +140,13 @@ def running_games() -> list[tuple[int, str]]:
     return out
 
 
+def unlinked_games() -> list[tuple[int, str]]:
+    """(pid, folder) of the running games that no agent of this copy answers for."""
+    from . import link                  # (link reads the settings: not at the top of this module)
+    linked = {pid for _port, pid, _secret in link.agents()}
+    return [(pid, folder) for pid, folder in running_games() if pid not in linked]
+
+
 def _agent_version(pid: int) -> int:
     """The version the game's agent answers; 0 when it doesn't answer."""
     from .link import AgentError, AgentLink     # link reads settings; this module stays light

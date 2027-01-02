@@ -92,6 +92,8 @@ When this happens, Uncle Farmer offers to reinstall it.
 
 If you press **Install** in Settings while a game is open, Uncle Farmer offers the same process.
 
+When you press **Start** (or a tool) and no game can be used while a Mist World is running without the agent, Uncle Farmer says so, and what to do: close the game and open it again, or install the agent first (File, Settings, Install). For a game that has only just been opened it says the game is still starting. Nothing is installed by itself.
+
 ## The Main Window
 
 The main window has three tabs. You can switch between them using these keyboard shortcuts:

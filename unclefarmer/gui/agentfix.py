@@ -6,12 +6,14 @@ from __future__ import annotations
 import logging
 import os
 import threading
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Collection
 
 import wx
 
 from .. import gameinstall, updater
 from ..i18n import _
+from .mainparts.base import process_instance
 
 
 def running_pids(folder: str | None = None) -> list[int]:
@@ -24,6 +26,33 @@ def running_pids(folder: str | None = None) -> list[int]:
     pids = [pid for pid, where in every if not folder or gameinstall.same_folder(where, folder)]
     known = {pid for pid, _where in every}
     return pids + [pid for pid in updater.agent_games() if pid not in known]
+
+
+STARTING_SECONDS = 60.0     # a game younger than this may not have loaded its agent yet
+
+
+def game_age(pid: int) -> float | None:
+    """Seconds since that process started, or None."""
+    stamp = process_instance(pid)       # Windows' creation time: 100 ns since 1601
+    return None if stamp is None else time.time() - (stamp / 1e7 - 11644473600)
+
+
+def unlinked_text(opened: Collection[int] = ()) -> str | None:
+    """A start found no game: what to tell of a Mist World that is running without the agent, and what to
+    do about it; None when there is none. opened: the games this window opened that are still starting."""
+    loose = gameinstall.unlinked_games()
+    if not loose:
+        return None
+    states = {gameinstall.status(folder) for _pid, folder in loose}
+    if states & {"missing", "other"}:
+        return _("Mist World is running without the agent. Choose File, Settings, Install, then close the game "
+                 "and open it again.")
+    if "unreadable" in states:
+        return unreadable_text()
+    ages = [(pid, game_age(pid)) for pid, _folder in loose]
+    if any(pid in opened or (age is not None and age < STARTING_SECONDS) for pid, age in ages):
+        return _("Mist World is still starting. Try again in a moment.")
+    return _("Mist World is running without the agent. Close it and open it again.")
 
 
 def install_error(e: OSError) -> str:

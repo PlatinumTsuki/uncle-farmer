@@ -218,6 +218,14 @@ def no_connectivity_reading(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_games_of_this_computer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test's words depend on a Mist World running on this computer without the agent
+    (gameinstall.unlinked_games, said at a start with no game). A test of that puts its own in place."""
+    from unclefarmer import gameinstall
+    monkeypatch.setattr(gameinstall, "unlinked_games", lambda: [])
+
+
+@pytest.fixture(autouse=True)
 def no_message_boxes(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test opens a Windows message box: the update code shows one where nothing else can speak
     (a copier whose rollback failed, the app that finds an update it cannot recover). A test of those
