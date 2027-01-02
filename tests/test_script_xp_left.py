@@ -27,8 +27,8 @@ class Bot(FakeBot):
 
     def ask_sheet(self, force: bool = False) -> Any:
         self.asked += 1
-        got = self.answers.pop(0) if self.answers else False
-        if isinstance(got, dict):
+        got: Any = self.answers.pop(0) if self.answers else False
+        if got:
             self.mev["sheet"] = got           # the game's answer is what `mem self` now holds
         return got
 
