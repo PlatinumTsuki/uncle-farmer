@@ -21,6 +21,11 @@ TONES: dict[str, list[tuple[int, int]]] = {
     "low": [(440, 160)],
 }
 ORDER = ["", "chime", "ding", "double", "rising", "falling", "low"]
+# the window's own alerts (gui/mainparts/alerts.py): not among the tones a private message can have
+ALERTS: dict[str, list[tuple[int, int]]] = {
+    "alarm": [(1200, 200), (800, 200), (1200, 200), (800, 200), (1200, 350)],
+    "reminder": [(700, 90), (0, 60), (700, 90)],
+}
 NAMES = {"": N_("No tone"), "chime": N_("Chime"), "ding": N_("Ding"), "double": N_("Double beep"),
          "rising": N_("Rising"), "falling": N_("Falling"), "low": N_("Low beep")}
 
@@ -44,6 +49,6 @@ def _play(steps: list[tuple[int, int]]) -> None:
 
 def play(name: str) -> None:
     """Play a tone by name ("" or an unknown name: nothing) without waiting for it."""
-    steps = TONES.get(name)
+    steps = TONES.get(name) or ALERTS.get(name)
     if steps:
         threading.Thread(target=_play, args=(steps,), daemon=True).start()

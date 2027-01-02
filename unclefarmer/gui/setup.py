@@ -32,6 +32,7 @@ class SetupDialog(Dialog):
         self.game_page(nb)
         self.speech_page(nb)
         self.day_page(nb)
+        self.alerts_page(nb)
         self.log_page(nb)
         self.updater_page(nb)
         root.Add(nb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
@@ -124,6 +125,17 @@ class SetupDialog(Dialog):
         on = AFTER[max(0, self.after.GetSelection())] == "shutdown"
         self.delay.Enable(on)
         enable_label(self.delay, on)
+
+    def alerts_page(self, nb: wx.Notebook) -> None:
+        """Alerts for who isn't watching, all off until chosen (gui/mainparts/alerts.py)."""
+        panel, box = page(nb, _("Alerts"))
+        f = group(panel, box, _("Paused runs"))
+        self.pause_reminder, self.pause_every = f.optional(
+            _("&Remind me that a run is paused"), self.s.get("pause_reminder", False),
+            _("Every (minutes):"), self.s.get("pause_reminder_minutes", 5) or 5, 1, 240)
+        f = group(panel, box, _("When something goes wrong"))
+        self.alarm_sound = f.check(_("Play an &alarm sound"), self.s.get("alarm_sound", False))
+        self.alarm_notify = f.check(_("Show a Windows &notification"), self.s.get("alarm_notify", False))
 
     def log_page(self, nb: wx.Notebook) -> None:
         panel, box = page(nb, _("Logging"))
@@ -298,6 +310,10 @@ class SetupDialog(Dialog):
         self.s["after_stop"] = AFTER[max(0, self.after.GetSelection())]
         self.s["restart_lost_games"] = self.restart_lost.GetValue()
         self.s["keep_awake"] = self.keep_awake.GetValue()
+        self.s["pause_reminder"] = self.pause_reminder.GetValue()
+        self.s["pause_reminder_minutes"] = self.pause_every.GetValue()
+        self.s["alarm_sound"] = self.alarm_sound.GetValue()
+        self.s["alarm_notify"] = self.alarm_notify.GetValue()
         self.s["shutdown_delay"] = self.delay.GetValue()
         self.s["log_level"] = applog.LEVELS[max(0, self.level.GetSelection())]
         self.s["log_max_mb"] = self.log_mb.GetValue()

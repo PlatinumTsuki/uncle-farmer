@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Alerts when you aren't watching** (untested in game)
+
+- A new **Alerts** page in File, Settings, all off by default. **Remind me that a run is paused** plays a sound and says so every few minutes while you leave a run paused. **Play an alarm sound** and **Show a Windows notification** tell of a run that ends on an error, a lost game or a stop nobody asked for, and of a scheduled run missed, skipped or not started.
+
 **A player attacking you is said** (untested in game)
 
 - New boxes under **Players who attack me** (Character settings, Fighting; off by default): **Say when a player attacks me** names a player, or the owner of a pet, whose casts hit or are dodged, once a minute each. **Go to town with the hearthstone when a player attacks me** leaves the farming map then, as for a lost fight, and ends the run after the third time within 30 minutes.

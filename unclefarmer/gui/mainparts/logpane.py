@@ -81,6 +81,8 @@ class LogMixin(FrameParts):
             return
         if run is not None:
             self.schedule_ended(run, reason)     # a scheduled run's history says how it ended
+            if callable(getattr(self, "alert_run_end", None)):
+                self.alert_run_end(run, reason)  # Settings, Alerts: a run that ended on trouble
         for pid, r in list(self.runs.items()):
             if r is run or (run is None and not r.is_alive()):
                 place: Where | None = getattr(getattr(r, "bot", None), "start_place", None)

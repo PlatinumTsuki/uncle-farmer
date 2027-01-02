@@ -51,6 +51,8 @@ class SchedulingMixin(FrameParts):
             return
         for _s, line in told:
             self.say(line, event=True)
+        if callable(getattr(self, "alert_problems", None)):      # Settings, Alerts: missed, skipped, failed
+            self.alert_problems(getattr(self.scheduler, "problems", []))
         self.shutdown_if_idle()       # a shutdown that waited for a chain, a transfer or a reopened game
 
     def scheduled_items(self) -> list[tuple[str, str]]:

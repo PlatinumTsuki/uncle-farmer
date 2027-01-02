@@ -299,6 +299,7 @@ class Scheduler:
         self.path = path
         self.lock = threading.RLock()
         self.waiting: dict[str, str] = {}        # schedule id -> why its due occurrence is waiting (said once)
+        self.problems: list[str] = []            # the last tick's lines of occurrences missed, skipped or failed
         self.dirty = False      # what happened is only in memory: the last save after a start failed
         self.unread: OSError | None = None      # the file was there but couldn't be read at the start
         try:
@@ -563,6 +564,7 @@ class Scheduler:
         start, a miss, a skip, an error, and once for each occurrence that has to wait."""
         said: list[tuple[Schedule, str]] = []
         with self.lock:
+            self.problems = []
             if self.unread is not None:
                 try:
                     self._reread()      # the schedules on file count once it can be read
@@ -607,6 +609,7 @@ class Scheduler:
             if s.get("repeat") == ONCE:
                 s["enabled"] = False
             self._save_or_undo(s, before, waiting)
+            self.problems.append(told[-1][1])
             if older[-1] == due:
                 return told
             before, waiting = copy.deepcopy(s), dict(self.waiting)
@@ -636,4 +639,5 @@ class Scheduler:
         else:
             told.append((s, _("Scheduled {what} for {who} couldn't start: {why}", what=item_of(s)[1],
                               who=s["character"], why=detail)))
+            self.problems.append(told[-1][1])
         return told

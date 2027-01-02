@@ -21,6 +21,7 @@ from .common import (Handler, MARGIN, ask, buttons, error, group, guide_text, in
                      show_text, tabs, when_destroyed)
 from .listgestures import Act, ListGestures
 from .mainparts import keys
+from .mainparts.alerts import AlertsMixin
 from .mainparts.awake import AwakeMixin
 from .mainparts.carryon import CarryOnMixin
 from .mainparts.chain import ChainMixin
@@ -95,7 +96,7 @@ def action_menu_states(*, available: bool, running: bool, any_running: bool, has
 
 class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, EditingMixin,
                 UpdatesMixin, SchedulingMixin, CarryOnMixin, ChainMixin, TransferMixin, KeysMixin, GameSpeechMixin,
-                LostItemsMixin, AwakeMixin, wx.Frame):
+                LostItemsMixin, AwakeMixin, AlertsMixin, wx.Frame):
     """The window, its three tabs and its menus; what each part does is in gui/mainparts."""
     clock: Clock = CLOCK
 
@@ -164,6 +165,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.start_schedules()
         self.start_carry_on()
         self.start_keeping_awake()
+        self.start_alerts()
         self.game_list.SetFocus()
         wx.CallAfter(self.first_run)
 
@@ -573,7 +575,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
             self.timer.Stop()
         for name, what in (("schedule_timer", "schedules"), ("carry_timer", "carry-on"), ("chain_timer", "character chain"),
                            ("transfer_timer", "arnebia transfer"), ("focus_timer", "game speech"),
-                           ("login_timer", "login scripts"), ("awake_timer", "keep awake")):
+                           ("login_timer", "login scripts"), ("awake_timer", "keep awake"), ("alert_timer", "alerts")):
             timer: wx.Timer | None = getattr(self, name, None)   # none if the window never got that far
             if timer is not None:
                 with down.step("stop the %s timer" % what, must=False):
@@ -582,6 +584,10 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         if release is not None:
             with down.step("let the computer sleep again", must=False):
                 release()
+        close_alerts: Callable[[], None] | None = getattr(self, "close_alerts", None)
+        if close_alerts is not None:
+            with down.step("close the notifications", must=False):
+                close_alerts()
 
     def on_close(self, evt: wx.CloseEvent) -> None:
         """Stop what runs, let go of the hotkeys and the timer, and go. Each step is in

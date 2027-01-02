@@ -423,6 +423,7 @@ class Window:
                  runs: dict[int, ScheduledRun] | None = None, plans: tuple[str, ...] = ("Wolves",),
                  answer: str | None = None) -> None:
         self.scheduler, self.games, self.runs = sch, games, dict(runs or {})
+        self.s: dict[str, Any] = {}     # the app settings: no alerts chosen
         self.plans = plans
         self.answer = answer            # what start() answers when it refuses (None: it starts)
         self.started: list[tuple[int | None, tuple[str, str] | None, bool]] = []
