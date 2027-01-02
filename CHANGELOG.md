@@ -5,6 +5,7 @@
 **More for scripts** (untested in game)
 
 - A new value, `xp_left`: the experience the next level still needs (-1 when it isn't known or at the top level), e.g. `stop_when xp_left >= 0 and xp_left < 100000`. A script that already uses that name for its own value keeps it.
+- `key page2+j` (also with `shift`, `alt` or `lctrl`) uses the skill on that key of the second skill page, and leaves the page that was up as it was.
 
 **The game's voice without cutting off NVDA** (untested in game)
 

@@ -91,6 +91,8 @@ One command per line; `#` starts a comment. Blocks end with `end`.
                                      map=best: the best field map for the character's level now
                                      (monsters 9 below to 5 above it, the highest first)
     key <key> [milliseconds]         press a key: a-z 0-9 . , ; / space enter esc tab f1-f12 up down left right
+                                     page2+j: the skill on that key of the second page (page2+shift+j,
+                                     page2+alt+j and page2+lctrl+j too), the page that is up left as it is
     hold <key> <seconds>             hold a key down
     wait <seconds>
     sound_watch <ids>                set the game's WATCH filter: IDs/ranges, all, or off
@@ -152,10 +154,11 @@ from ..keynames import key_ok
 from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
-from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, menus, poisonmap,
-               restarts, resume, survey, transfer, teamlead, town, triggers, xpcard)
+from . import (activities, bosses, chores, combat, constructionscan, dungeon, follow, keyboard, market, menus,
+               poisonmap, restarts, resume, survey, transfer, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import DayOver, FarmRefused, GameBroken, GameLost, WrongCharacter
+from .botparts.keys import game_attack_keys
 from collections.abc import Callable, Mapping
 
 def _at(rest: str, n: int):
@@ -192,7 +195,8 @@ CHAT_GAP = 3.0               # seconds between two chat lines to one room, at le
 CHAT_MOST = 300              # characters in one chat line, at most
 WAIT_UNTIL_MOST = 86400.0    # wait_until's timeout: at most a day
 WAIT_UNTIL_LOOK = 0.5        # ... and how often it looks
-SHEET_FRESH = 120           # seconds a character sheet's MP still counts as "now" (as health.mp_now)
+SKILL_MODS = ("shift", "alt", "lctrl")     # what the game's skill keys take with them (key page2+...)
+SHEET_FRESH = 120          # seconds a character sheet's MP still counts as "now" (as health.mp_now)
 
 
 SKIPPED_MOST = 10     # farms in a row skipped as already done: a repeat with nothing left to farm
@@ -1092,14 +1096,34 @@ def _prep_walk(node: Node, rest: str, n: int):
     node.opts["cell"] = (int(_at_least_zero(parts[0], n, "x")), int(_at_least_zero(parts[1], n, "y")))
 
 
+def _page_two_name(text: str) -> str | None:
+    """A second page skill key ("page2+j", with shift, alt or lctrl) as the bot keeps it
+    ("alt+page2+j"); None when it isn't written as one."""
+    words = text.lower().split("+")
+    if words.count("page2") != 1 or words[-1] == "page2":
+        return None
+    words.remove("page2")
+    *mods, base = words
+    if base in SKILL_MODS or not key_ok(base) or any(m not in SKILL_MODS for m in mods):
+        return None
+    return "".join(m + "+" for m in mods) + combat.PAGE_TWO + base
+
+
 def _prep_key(node: Node, rest: str, n: int):
     parts = _split(rest, n)
     if not parts:
         raise ScriptError(n, _("which key?"))
-    if not key_ok(parts[0]):
+    if "page2" in parts[0].lower().split("+"):
+        key = _page_two_name(parts[0])
+        if key is None:
+            raise ScriptError(n, _("write a second page skill key as page2+j (page2+shift+j, page2+alt+j and "
+                                   "page2+lctrl+j too): {key}", key=parts[0]))
+    elif not key_ok(parts[0]):
         raise ScriptError(n, _("{key} isn't a key the game can press: use letters, digits, space, enter, esc, "
                                "tab, f1 to f12, the arrows and the like, joined with + for a combination", key=parts[0]))
-    node.opts["key"] = parts[0].lower()
+    else:
+        key = parts[0].lower()
+    node.opts["key"] = key
     node.opts["ms"] = int(_at_least_zero(parts[1], n, "milliseconds")) if len(parts) > 1 else 60
 
 
@@ -2050,7 +2074,13 @@ class Runner:
             b.walk_gave_up(b.short_walk_line(mid, o["cell"]))    # said; the script goes on as before
 
     def _do_key(self, node: Node, b: Bot, o: dict[str, Any]):
-        b.key(o["key"], o["ms"])
+        key: str = o["key"]
+        if combat.PAGE_TWO not in key:
+            b.key(key, o["ms"])
+        elif key.rpartition("+")[2] not in game_attack_keys(b):
+            raise Stopped(_("line {n}: {key} is no skill key", n=node.line, key=key), final=True)
+        elif not b.page_two_key(key, o["ms"]):
+            raise Stopped(_("line {n}: the skill page won't turn, so {key} wasn't pressed", n=node.line, key=key))
 
     def _do_hold(self, node: Node, b: Bot, o: dict[str, Any]):
         b.hold(o["key"])

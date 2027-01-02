@@ -12,7 +12,7 @@ from ...i18n import _
 from .. import combat
 from .base import (Stopped, agent_strike)
 from ...link import GameLink
-from .parts import Parts
+from .parts import Parts, as_bot
 
 
 # The attack keys' modifiers (config/input.ini: W_SUSTAIN_ATTACKn = ALT+W_ATTACKn, W_LOCK_ATTACKn =
@@ -148,6 +148,26 @@ class KeysMixin(Parts):
             self.agent_slots = False
             self.log(_("skills go by keys again: {why}", why=r))
         return False
+
+    def page_two_key(self, k: str, ms: int = 60) -> bool:
+        """A script's `key page2+j`: that skill key of the second page, the page that was up left as
+        it was. Its slot when the agent takes 11-20 (agent 92); else the page is turned to 2, the key
+        pressed and the page turned back. False, with nothing pressed, when the page won't turn."""
+        self.check()
+        if self.agent_page_slots and self.press_slot(k):
+            return True
+        # (one book for both turns: each keeps the page it last read for a moment)
+        book: combat.SkillBook = getattr(self, "skillbook", None) or combat.SkillBook(as_bot(self), quiet=True)
+        up = book.page()
+        if not (up == 1 or book.flip_to(1)):
+            return False
+        self.switch_wait(k)
+        try:
+            self.tap_key(k.replace(combat.PAGE_TWO, ""), ms)
+        finally:
+            if up != 1:
+                book.flip_to(up)
+        return True
 
     def hold(self, k: str) -> None:
         self.wait_keys_free()

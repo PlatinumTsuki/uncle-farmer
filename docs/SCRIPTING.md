@@ -1173,6 +1173,15 @@ Uncle Farmer checks the key names when it checks the script: a name the game has
 
 Most scripts won't need these commands because Uncle Farmer already handles farming, potions, travel, and menus automatically. Use manual key commands when you need to control a key directly.
 
+### Skills of the second page
+
+The game's skill keys have two pages (Caps Lock turns them). To use the skill on a key of the second page, write `page2+` before the key:
+
+    key page2+j
+    key page2+alt+j
+
+The page you see stays as it was: when the bot presses skills as their slots (the current agent) nothing turns, and otherwise it turns to page 2, presses the key and turns back. `shift`, `alt` and `lctrl` can go with it. It works only for the game's skill keys (a script that asks for another key is stopped at that line), and not with `hold`. If the page can't be turned, nothing is pressed and the script stops there.
+
 
 ## 12. Complete examples
 
