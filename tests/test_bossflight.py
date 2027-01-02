@@ -628,8 +628,7 @@ def test_no_escape_over_what_we_must_not_cross(clock: Clock, ground: MapModel, b
 
 
 def test_no_escape_into_a_danger_zone(clock: Clock, ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
-    from unclefarmer.engine import hazards
-    monkeypatch.setattr(hazards, "jumps_into_zone", returning(True))
+    monkeypatch.setattr(hunter, "jumps_into_zone", returning(True))
     b = Fleer(clock, HUNTER)
     f = flight_of(b)
     look(b, f)

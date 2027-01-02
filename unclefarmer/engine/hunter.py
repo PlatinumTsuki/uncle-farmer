@@ -234,13 +234,28 @@ class Hunt:
     def away_from_zones(self, me: dict[str, Any], target: dict[str, Any], skills: list[Skill],
                         wanted: list[Skill]) -> tuple[list[Skill], list[Skill]]:
         """Without the jump straight back into a danger zone."""
-        from . import hazards
         from .botparts.parts import as_bot
-        if any(map(jump_back_skill, (*skills, *wanted))) and hazards.jumps_into_zone(as_bot(self.book.b), me,
-                                                                                   target, JUMP_BACK):
+        if any(map(jump_back_skill, (*skills, *wanted))) and jumps_into_zone(as_bot(self.book.b), me, target,
+                                                                           JUMP_BACK):
             skills = [s for s in skills if not jump_back_skill(s)]
             wanted = [s for s in wanted if not jump_back_skill(s)]
         return skills, wanted
+
+
+def jumps_into_zone(bot: Bot, me: dict[str, Any], target: dict[str, Any], length: float) -> bool:
+    """A jump straight back from the target (Escape, length tiles) would take us over or into a danger
+    zone we keep out of."""
+    from . import hazards
+    closed = hazards.closed_here(bot)
+    if closed is None:
+        return False
+    x, y = float(me["x"]), float(me["y"])
+    dx, dy = x - float(target["x"]), y - float(target["y"])
+    d = math.hypot(dx, dy)
+    if d < 0.1:
+        return True           # which way it would go isn't known
+    return any(closed(int(x + dx / d * k / 2 + 0.5), int(y + dy / d * k / 2 + 0.5))
+               for k in range(1, int(length * 2) + 1))
 
 
 # ---------------------------------------------------------------- a jump ahead on a walk
@@ -351,7 +366,7 @@ def jump_clear(bot: Bot, snap: dict[str, Any], boss: dict[str, Any]) -> bool:
     solid = frozenset((int(e["x"] + 0.5), int(e["y"] + 0.5)) for e in entities if e.get("id") != me.get("id")
                       and (e.get("kind") in ("npc", "player") or (e.get("maxhp") or 0) >= NPC_HP))
     land = jump_landing(m, me, boss, JUMP_BACK, solid=solid)
-    if land is None or hazards.jumps_into_zone(bot, me, boss, JUMP_BACK):
+    if land is None or jumps_into_zone(bot, me, boss, JUMP_BACK):
         return False
     circles = bosses.player_no_go(bot)
     ux, uy = (land[0] - me["x"]) / JUMP_BACK, (land[1] - me["y"]) / JUMP_BACK

@@ -26,7 +26,7 @@ import pytest
 import simgame
 from conftest import Clock, as_bot, raising_with, returning
 from unclefarmer import atlas, atlaslib, catalog, dangerzones, paths, settings, travel
-from unclefarmer.engine import (beasts, chain, chores, crafting, follow, hazards, medals, picking, repair,
+from unclefarmer.engine import (beasts, chain, chores, crafting, follow, hazards, hunter, medals, picking, repair,
                                 runner, talents, triggers, xpcard)
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts import fighting
@@ -824,9 +824,12 @@ def test_no_leap_next_to_a_zone(x: float, near: bool) -> None:
 
 def test_no_escape_back_into_a_zone() -> None:
     b = Fake(SWAMP, 52, 212)
-    assert hazards.jumps_into_zone(as_bot(b), b.me(), {"x": 54.0, "y": 212.0}, 12.0)      # back into it
-    assert not hazards.jumps_into_zone(as_bot(b), b.me(), {"x": 50.0, "y": 212.0}, 12.0)  # away from it
-    assert not hazards.jumps_into_zone(as_bot(NoState()), b.me(), {"x": 54.0, "y": 212.0}, 12.0)
+    assert hunter.jumps_into_zone(as_bot(b), b.me(), {"x": 54.0, "y": 212.0}, 12.0)      # back into it
+    assert not hunter.jumps_into_zone(as_bot(b), b.me(), {"x": 50.0, "y": 212.0}, 12.0)  # away from it
+    assert not hunter.jumps_into_zone(as_bot(NoState()), b.me(), {"x": 54.0, "y": 212.0}, 12.0)
+    assert hunter.jumps_into_zone(as_bot(b), b.me(), {"x": 52.0, "y": 212.0}, 12.0)      # on our tile: which way?
+    town = Fake(1041, 52, 212)                                                            # (a map with no zones)
+    assert not hunter.jumps_into_zone(as_bot(town), town.me(), {"x": 52.0, "y": 212.0}, 12.0)
 
 
 def test_a_walk_pulled_into_a_zone_breaks_off() -> None:

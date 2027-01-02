@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import contextlib
 import math
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -1094,21 +1094,13 @@ def lands_by_zone(bot: Bot, at: dict[str, Any]) -> bool:
     return any(_hazard(m, x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
 
 
-def jumps_into_zone(bot: Bot, me: dict[str, Any], target: dict[str, Any], length: float) -> bool:
-    """A jump straight back from the target (the Hunter's Escape, length tiles) would take us over or
-    into a zone."""
+def closed_here(bot: Bot) -> Callable[[int, int], bool] | None:
+    """A test of a cell (x, y) of the map we are on: closed for a danger zone we keep out of. None
+    where we keep out of none."""
     if _state(bot) is None:
-        return False
+        return None
     m = _keep_out(bot, bot.map_id())
-    if m is None:
-        return False
-    x, y = float(me["x"]), float(me["y"])
-    dx, dy = x - float(target["x"]), y - float(target["y"])
-    d = math.hypot(dx, dy)
-    if d < 0.1:
-        return True           # which way it would go isn't known
-    return any(_hazard(m, int(x + dx / d * k / 2 + 0.5), int(y + dy / d * k / 2 + 0.5))
-               for k in range(1, int(length * 2) + 1))
+    return None if m is None else lambda x, y: _hazard(m, x, y)
 
 
 def crosses_zone(bot: Bot, me: dict[str, Any], to: dict[str, Any]) -> bool:

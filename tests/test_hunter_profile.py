@@ -12,7 +12,7 @@ import pytest
 from conftest import Clock, as_parts, hunt_of, skill_info
 from test_classplay import SoundGame, StruckBot, me
 
-from unclefarmer.engine import classplay, combat, combos, hazards
+from unclefarmer.engine import classplay, combat, combos, hazards, hunter
 from unclefarmer.engine.combat import SkillBook
 
 HUNTER_KEYS = ["Arcane Shot", "Aimed Shot", "Multi Shot", "Rapid Arrows", "Marked Shot", "Burst Shot",
@@ -403,7 +403,7 @@ def test_no_jump_when_it_would_land_in_a_danger_zone(clock: Clock, monkeypatch: 
         def jumps(*_a: object) -> bool:
             return zone
         monkeypatch.setattr(hazards, "lands_by_zone", lands)
-        monkeypatch.setattr(hazards, "jumps_into_zone", jumps)
+        monkeypatch.setattr(hunter, "jumps_into_zone", jumps)
         skills, wanted = sb._usable(sb.page(), False, clock.now)
         skills, wanted = sb._away_from_zones(me(), mob(0, 5), skills, wanted)
         for got in (skills, wanted):
