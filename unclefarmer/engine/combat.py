@@ -18,7 +18,7 @@ same-kind buffs replace each other; repeated control of one type makes the targe
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Any, TYPE_CHECKING, cast
+from typing import Any, NamedTuple, TYPE_CHECKING, cast
 import functools
 import math
 import re
@@ -105,6 +105,8 @@ SWING_KEPT = 6           # swings kept per monster (enough for a median gap)
 LOOK_FRESH = 1.0         # seconds the last pick's look stays good for a trap or an emergency control (pick is per press)
 PREDICTED_FOR = 3.0      # seconds a press's count of monsters stays its cast's (a later cast is another press)
 CHANNEL_START = 0.15     # a press now starts the channel about this much later (the press's trip)
+CHANNEL_SLACK = 0.3      # a channel's report comes this long, at most, after the channel ends
+CHANNEL_STEP = 0.5       # tiles: this far from where a channel was pressed, we have walked and ended it
 # How close each class fights, and the melee classes whose "auto" attack style is the game's follow
 # attack (the base attack walks us in): their class profiles (classplay.py).
 MELEE = classplay.melee()
@@ -240,6 +242,20 @@ def is_foe(e: dict[str, Any]) -> bool:
 def hp_pct(me: dict[str, Any]) -> float:
     """HP as a percentage of max HP, from a `mem self` / snapshot record."""
     return 100.0 * (me.get("hp") or 0) / max(1, me.get("maxhp") or 1)
+
+
+def _stand(me: dict[str, Any]) -> tuple[float, float] | None:
+    """Where our record puts us, None when it doesn't say."""
+    x, y = me.get("x"), me.get("y")
+    return None if x is None or y is None else (float(x), float(y))
+
+
+class ChannelPress(NamedTuple):
+    """An attack with a casting time we pressed: what our channel is while it runs."""
+
+    name: str
+    hp: float | None                      # our HP as it was pressed
+    at: tuple[float, float] | None        # ... and where we stood
 
 
 def magic_short(s: Skill, have: float, top: float) -> bool:
@@ -470,6 +486,10 @@ class SkillBook:
         self.dispel_try: tuple[float, int] | None = None   # (press time, debuffs before) of the last dispel
         self.no_dispel: int | None = None    # a debuff count our dispel couldn't lower: not tried again at that count
         self.refused: dict[str, float] = {}  # skill name -> not offered again until (the game wouldn't cast it)
+        # the last attack with a casting time we pressed, and the press of it that is over for good: a blow
+        # or a step broke it (channel_broken, channel_left)
+        self.channel_press: ChannelPress | None = None
+        self.channel_over_at: float | None = None
         # skills the game may cast without a word (classplay unheard): the last press of each (when, our HP %),
         # and those a cast report was seen of, which the game does say
         self.blind: dict[str, tuple[float, float | None]] = {}
@@ -1139,6 +1159,72 @@ class SkillBook:
                 return False
         return True
 
+    # ---------------------------------------------------------------- a channel of ours a blow breaks
+    @staticmethod
+    def channelled(x: Skill) -> bool:
+        """An attack with a casting time: a blow breaks it. Not a heal or a buff (one cut short has to go
+        again) nor a teleport."""
+        return bool(x.get("cast")) and x.get("role") not in CALM_ROLES and x.get("role") not in NEVER_READY
+
+    def shielded(self, now: float, lasting: float = 0.0) -> bool:
+        """A shield of ours can be taken to keep the blows off our channels for `lasting` seconds from now
+        ("you won't be interrupted by damage when casting skills"): the Mage's Ice Shield, which a loss of
+        HP says is used up (mage.MageIce.shielded), or one of the class's steady_shields (the Elf's Magic
+        Shield), seen cast - its report or its sound - for its time."""
+        if self.ice is not None:
+            return self.ice.shielded(now, lasting)
+        for name in self.class_play.steady_shields:
+            x, cast_at = self.skill(name), self.used.get(name)
+            if x is not None and cast_at is not None and now + lasting <= cast_at + (self.duration(x) or 0):
+                return True
+        return False
+
+    def _channel_hurt(self, now: float) -> bool:
+        """Our HP has gone down since the channel was pressed, with no shield to take the blow: it is over
+        and did nothing (measured on Ice Arrow: no damage, and the game says nothing)."""
+        press: ChannelPress | None = self.__dict__.get("channel_press")
+        if press is None or press.hp is None or self.shielded(now):
+            return False
+        hp = self.our_hp()
+        return hp is not None and hp < press.hp
+
+    def _walked_off(self) -> bool:
+        """We no longer stand where the channel was pressed: a step ends it."""
+        press: ChannelPress | None = self.__dict__.get("channel_press")
+        if press is None or press.at is None:
+            return False
+        here = _stand(self._us())
+        return here is not None and math.dist(here, press.at) >= CHANNEL_STEP
+
+    def channel_broken(self, x: Skill, now: float) -> bool:
+        """A blow has come since this channel was pressed, no shield of ours taking it: a monster's swing
+        at us (a dodged one too) or HP gone (another player's blow). It isn't pressed again, as that press
+        would start it again under the blows."""
+        sent = self.pending.get(x["name"]) if self.channelled(x) else None
+        if sent is None or self.shielded(now):
+            return False
+        press: ChannelPress | None = self.__dict__.get("channel_press")
+        swings: dict[int, list[float]] = self.__dict__.get("swings") or {}
+        return ((press is not None and press.name == x["name"] and self._channel_hurt(now))
+                or any(seen[-1] > sent for seen in swings.values() if seen))
+
+    def channel_left(self, now: float) -> float:
+        """Seconds until a channel we pressed, still unreported, has surely ended: another press before
+        that would cut it short or be refused. 0 once our HP says a blow broke it, or we walked off. Not
+        Leap Gouge's, whose wait is the leap's own (fighting._leap_in)."""
+        press: ChannelPress | None = self.__dict__.get("channel_press")
+        sent = None if press is None else self.pending.get(press.name)
+        if press is None or sent is None or sent == self.channel_over_at:
+            return 0.0
+        x = self.skill(press.name) or {}
+        left = sent + float(x.get("cast") or 0) + CHANNEL_SLACK - now
+        if left <= 0 or x.get("role") == "engage":
+            return 0.0
+        if self._channel_hurt(now) or self._walked_off():    # (read only while the channel may still run)
+            self.channel_over_at = sent
+            return 0.0
+        return left
+
     def _note_downed(self, struck: list[list[Any]], t: float) -> None:
         """Monsters a report left at 0 HP, with when (downed: fighting.downed reads it). A dead one's
         freeze goes with it: the game gives its id to the next monster."""
@@ -1756,8 +1842,8 @@ class SkillBook:
         cast in any recorded night. Skills set to Never or emergency-only stay out (support_skills)."""
         if not self.b.p.get("use_buffs", True):
             return None
-        if self.ice is not None and self.ice.channel_left(now):
-            return None           # (an arrow is being channelled: another skill may cut it short)
+        if self.channel_left(now):
+            return None           # (a channel of ours runs: another skill may cut it short)
         hurt = hp_pct(me) < FREE_GUARD_BELOW
         for x in self.support_skills():
             name = x["name"]
@@ -1991,8 +2077,7 @@ class SkillBook:
         if not self.confirm:
             return 0.0
         pending_wait = self.fire.press_wait(now) if self.fire is not None else 0.0
-        if self.ice is not None:
-            pending_wait = max(pending_wait, self.ice.channel_left(now))    # (an arrow still being channelled)
+        pending_wait = max(pending_wait, self.channel_left(now))    # (a channel of ours still running)
         if self.press_confirmed:
             repeated = (burst or self.burst_pick) and self.b.p.get("press_burst", True)
             early = BURST_EARLY if repeated else 0.0
@@ -2117,6 +2202,8 @@ class SkillBook:
             self.__dict__.get("buff_tried", {}).pop(name, None)
         if self.trusted is not None and self.trusted[0] == name:
             self.trusted = None           # (this press waits for its report, as any other)
+        # asked before the fire takes a freed channel's permission: freed, it is instant, no channel
+        channel = self.channelled(choice) and not self.unpenalized(choice)
         if self.fire is not None:
             self.fire.on_press(choice["name"])
         if choice["name"] not in self.class_play.releases and not choice.get("no_gcd"):
@@ -2132,8 +2219,13 @@ class SkillBook:
             # a silent skill is a buff on us: aimed at no monster, so the monster's death (forget_target)
             # or a map change (forget_the_map) doesn't drop its press before its sound is heard
             self.pending_target[choice["name"]] = None if self.silent(choice["name"]) else self.target_id
-            if self.ice is not None:
-                self.ice.on_press(choice["name"])
+            if channel:      # our HP and place now: a loss of HP or a step since says the channel is over
+                us = self._us()
+                hp = us.get("hp")
+                self.channel_press = ChannelPress(name, None if hp is None else float(hp), _stand(us))
+                self.channel_over_at = None
+            elif getattr(self.__dict__.get("channel_press"), "name", None) == name:
+                self.channel_press = None       # (pressed freed of its channel: instant)
         else:
             self.used[choice["name"]] = now
             self.used[self.cd_group(choice)] = now

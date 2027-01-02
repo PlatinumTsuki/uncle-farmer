@@ -570,7 +570,7 @@ def test_a_broken_arrow_holds_nothing_back(clock: Clock, hp: int, expected: str)
     sb._note_swing(swing(clock.now), ME)
     assert not sb.gcd_wait(clock.now) and answer(sb, b) == expected
     b.hp = 100000                                                  # (healed since: still broken)
-    assert sb.ice is not None and not sb.ice.channel_left(clock.now)
+    assert not sb.channel_left(clock.now)
 
 
 def test_a_blow_the_shield_takes_breaks_no_arrow(clock: Clock) -> None:

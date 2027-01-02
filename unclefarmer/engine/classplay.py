@@ -44,6 +44,9 @@ A profile holds what the skill texts alone can't say:
                  it allows and what they reach, a trap at our feet, the jump backward that kites,
                  gets out of a bad moment or goes ahead on a walk), made for a book of that class,
                  combos on or off.
+  steady_shields shields whose text says damage doesn't interrupt a cast while they are up (the
+                 Elf's Magic Shield): counted on only once seen cast, for their time. The Mage's Ice
+                 Shield is its ice's (used up by the damage it takes).
   spare_inside   every_fight skills that in a dungeon wait for a hard fight, as the general rule has
                  them: their long cooldown is kept for the bosses (Winter Horn).
   free_heals     skills whose form lets the heals cost no magic for as long as their text says (the
@@ -163,6 +166,7 @@ class ClassPlay:
     fire: type[ElfFire] | None = None
     hunt: type[Hunt] | None = None
     unheard: tuple[str, ...] = ()
+    steady_shields: tuple[str, ...] = ()
     spare_inside: tuple[str, ...] = ()
     free_heals: tuple[str, ...] = ()
     talent_names: Mapping[str, str] = field(default_factory=dict[str, str])
@@ -220,6 +224,7 @@ ELF = ClassPlay(
     # Measured 2026-12-08 (one press each, Underwater World): no cast report, the game plays this sound.
     # Ignition measured 2026-12-09 (3 fire elements, page 2): no cast report either, 12677 at no place.
     sounds={"Scorch": 12675, "Lava Armor": 12674, "Magic Shield": 12678, IGNITION: 12677},
+    steady_shields=("Magic Shield",),
     wants_on_keys=((IGNITION, (PYROBLAST, BLAZING_STORM)),),
     combos=ELF_RULES,
     module=ElfChain,

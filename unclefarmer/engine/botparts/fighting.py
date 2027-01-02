@@ -15,7 +15,7 @@ from ...atlaslib import cell_on, crosses_wall
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
 from .. import (assassin, beasts, bosses, bossrange, classplay, combat, elf_combos, fieldnotes, followopts, freewalk,
-                hazards, mage, pets, picking, poisonmap, refusals, teamheal, xpcard, zonefarm)
+                hazards, pets, picking, poisonmap, refusals, teamheal, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, NoWay, Respawned, Stopped, agent_strike, in_secret_room,
                    note_failure, skill_things, snap_map)
 from ...link import GameLink
@@ -1755,13 +1755,12 @@ class FightingMixin(Parts):
         self.sleep(0.3)
         return "again"
 
-    def _may_press_again(self, f: "_Fight", sb: combat.SkillBook, name: str, aimed: combat.Skill) -> bool:
-        """A burst's look before its next press: the aim (fight_can_press), and for the Mage's Ice Arrow
-        no blow since it was pressed without a shield (mage.MageIce.struck)."""
+    def _may_press_again(self, f: "_Fight", sb: combat.SkillBook, aimed: combat.Skill) -> bool:
+        """A burst's look before its next press: the aim (fight_can_press), and for a channel no blow
+        since it was pressed without a shield (SkillBook.channel_broken)."""
         if not self.fight_can_press(f, aimed, retry=True):
             return False
-        ice: mage.MageIce | None = getattr(sb, "ice", None)
-        if ice is not None and ice.struck(name, self.clock.time()):
+        if _broken(sb, aimed, self.clock.time()):
             f.press_block = "again"     # (pick anew; the game refused nothing)
             return False
         return True
@@ -1772,9 +1771,9 @@ class FightingMixin(Parts):
         self.burst_target = (f.mid, f.start)
         skill = sb.skill(picked[1]) or {"name": picked[1]}
         fire = _channel_of(sb, picked[1])       # (a free channel: judged, timed and given back its own way)
+        aimed = skill if fire is None else fire.judged(skill)       # (a freed channel has none)
         if skill.get("role") not in combat.CALM_ROLES:
-            aimed = skill if fire is None else fire.judged(skill)
-            self.burst_check = lambda: self._may_press_again(f, sb, picked[1], aimed)
+            self.burst_check = lambda: self._may_press_again(f, sb, aimed)
         try:
             self.burst_skill = picked[1]
             longest = sb.burst_time(picked[1]) if fire is None else fire.free_burst_time()
@@ -1790,6 +1789,8 @@ class FightingMixin(Parts):
             fire.restore_channel(picked[1])     # whatever ended the burst, the game cast nothing
         if f.press_block is not None or self.downed(f.mid, f.start):
             return False          # it died mid-burst: no refusal of ours (_hit_until_down ends it)
+        if _broken(sb, aimed, self.clock.time()):
+            return False          # a blow broke the channel as the burst ran out: no refusal either
         if f.dist > f.rng + 0.5:
             return False      # out of reach the follow attack is still walking us in
         sb.refuse(picked[1], self.clock.time())
@@ -2215,6 +2216,13 @@ def _trusted_until(sb: object, name: str) -> float | None:
     for any other, and with a test's stand-in book."""
     ask: Callable[[str], float | None] | None = getattr(sb, "press_until", None)
     return None if ask is None else ask(name)
+
+
+def _broken(sb: object, skill: combat.Skill, now: float) -> bool:
+    """A blow has broken this channel since it was pressed (SkillBook.channel_broken). Never with a
+    test's stand-in book."""
+    ask: Callable[[combat.Skill, float], bool] | None = getattr(sb, "channel_broken", None)
+    return ask is not None and ask(skill, now)
 
 
 def _bursts(p: dict[str, Any], sb: "combat.SkillBook") -> bool:

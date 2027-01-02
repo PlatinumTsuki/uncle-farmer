@@ -15,6 +15,11 @@
 - **Blizzard** is cast on targets up to 16 steps away, not 10.
 - A channel that a talent makes faster no longer makes the bot press too early, and no other skill is pressed while Ice Arrow is channelled, unless a blow has broken it.
 
+**A skill broken by a hit is not pressed again** (untested in game)
+
+- A hit breaks a skill that takes time to cast (Divine Fire, Sear, Ice Arrow...), unless a shield holds. The bot went on pressing it, each press starting a cast the next hit broke, and could end up saying the game would not let it hit the monster. It now stops at the blow, counts no refusal and goes on; an Elf's Magic Shield, once heard, keeps the cast going. Heals are still pressed again.
+- Walking off from where a skill was being cast no longer waits for it.
+
 **Skills of page 2 without turning the page** (untested in game)
 
 - With the game restarted since this version, a skill on the second skill page is pressed without turning to page 2 and back, so less time passes between two skills.

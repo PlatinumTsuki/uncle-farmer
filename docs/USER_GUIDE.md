@@ -1053,6 +1053,10 @@ If your class has a skill that can remove debuffs, such as Soul Purify, Holy Lig
 
 Some debuffs cannot be removed by these skills. Poison is one example. The bot leaves those effects alone until something changes.
 
+**A hit while a skill is being cast**
+
+A hit breaks a skill that takes time to cast, such as Divine Fire, Sear or Ice Arrow, unless a shield holds: Ice Shield for a Mage, Magic Shield for an Elf (once the bot has heard it go up). The bot stops pressing a skill a hit has broken, rather than starting it again under the blows. A heal cut short is pressed again.
+
 **Dangerous situations**
 
 The bot treats these situations as dangerous:

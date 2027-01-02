@@ -6,9 +6,16 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from conftest import ME, Clock, fight
+from conftest import ME, Clock, as_parts, fight
+from test_classplay import SoundGame, StruckBot
+from test_fighting import Bot as FightBot
+from test_fighting import Link, monster
+from test_fighting import profile as fight_profile
 
 from unclefarmer.engine import combat
+from unclefarmer.engine.botparts import fighting
+
+MAGIC_SHIELD_SOUND = 12678
 
 
 def swing(t: float, caster: int = -9, result: int = 3) -> dict[str, Any]:
@@ -136,3 +143,183 @@ def test_the_elf_s_combo_channels_keep_their_own_rules(clock: Clock, cls_channel
     pyro = sb.skill(cls_channel)
     assert pyro is not None and pyro.get("cast")
     assert sb.cls == "Elf" and not sb._swing_breaks(pyro, clock.now)
+
+
+# ---------------------------------------------------------------- a channel a blow broke isn't pressed again
+class HurtBot(StruckBot):
+    """The stand-in bot with an HP and a place of its own."""
+
+    hp = 100000
+    x = 50.0
+
+    def me(self) -> dict[str, Any]:
+        return {"id": ME, "x": self.x, "y": 50.0, "hp": self.hp, "maxhp": 100000}
+
+
+ELF_KEYS = ["Fireball", "Sear", "Magic Shield"]
+PRIEST_KEYS = ["Retribution", "Divine Fire", "Healing Prayers"]
+
+
+def channel_book(clock: Clock, keys: list[str], hears: bool = True,
+                 profile: dict[str, Any] | None = None) -> tuple[SoundGame, HurtBot, combat.SkillBook]:
+    g = SoundGame(clock, keys, hears=hears)
+    b = HurtBot(g, profile)
+    sb = combat.SkillBook(as_parts(b))
+    clock.advance(30.0)
+    return g, b, sb
+
+
+def shield_up(clock: Clock, g: SoundGame, sb: combat.SkillBook) -> None:
+    """Magic Shield pressed and heard go up (its sound: the game sends no report for it)."""
+    sb.pressed(sb.skill("Magic Shield") or {}, clock.now, repeated=True)
+    g.sound(clock.now + 0.17, MAGIC_SHIELD_SOUND)
+    clock.advance(0.5)
+    sb.read_casts(ME)
+
+
+def burst_of(clock: Clock, g: SoundGame, b: HurtBot, sb: combat.SkillBook, name: str, blow: str = "",
+             blow_at: float = 0.5, report: bool = True) -> tuple[list[float], Any, bool]:
+    """A fight's burst of name at a wolf. `blow` lands `blow_at` s in: a "hit" (a swing, HP lost), a
+    "dodge" (a swing, no HP lost), a "shielded" hit (a swing our shield takes) or a "player"'s (HP lost,
+    no swing). The report comes as the channel ends. The times of the presses, the fight, its answer."""
+    skill = sb.skill(name) or {}
+    wolf = monster(-5, x=110.0, hp=900)
+    sent = clock.now
+    presses: list[float] = []
+    happened: set[str] = set()
+
+    def game_takes(_line: str) -> str:
+        after = clock.now - sent
+        presses.append(after)
+        if blow and after >= blow_at and "blow" not in happened:
+            happened.add("blow")
+            if blow in ("hit", "player"):
+                b.hp -= 500
+            if blow != "player":
+                g.casts.append(swing(clock.now, result=2 if blow == "dodge" else 3))
+        if report and after >= float(skill.get("cast") or 0) and "report" not in happened:
+            happened.add("report")
+            g.casts.append({"t": int(clock.now * 1000), "caster": ME, "skill": name, "hits": [[-5, 3, 900]],
+                            "targets": [[-5, 40000]]})
+        return "tapped"
+
+    fb = FightBot(link=Link(send=game_takes), prof=fight_profile())
+    fb.skillbook = sb
+    fb.clear_shot = lambda *a, **k: True                 # type: ignore[method-assign]
+    fb.entities = [wolf]
+    f = fighting._Fight(fb, wolf)
+    fb.fight_position(f, fb.snap())
+    sb.pressed(skill, clock.now, repeated=True)
+    done = fb._fight_burst(f, sb, (skill["key"], name))
+    return presses, f, done
+
+
+@pytest.mark.parametrize("keys, channel", [(ELF_KEYS, "Sear"), (PRIEST_KEYS, "Divine Fire")])
+@pytest.mark.parametrize("blow", ["hit", "dodge", "player"])
+def test_a_channel_a_blow_broke_is_not_pressed_again(clock: Clock, keys: list[str], channel: str,
+                                                     blow: str) -> None:
+    g, b, sb = channel_book(clock, keys)
+    presses, f, done = burst_of(clock, g, b, sb, channel, blow)
+    assert presses[-1] < 0.8 and not done
+    assert f.press_block == "again" and f.refused_run == 0 and channel not in sb.refused
+
+
+@pytest.mark.parametrize("channel, keys", [("Sear", ELF_KEYS), ("Divine Fire", PRIEST_KEYS)])
+def test_a_channel_with_no_blow_is_pressed_until_cast(clock: Clock, keys: list[str], channel: str) -> None:
+    g, b, sb = channel_book(clock, keys)
+    presses, f, _done = burst_of(clock, g, b, sb, channel)
+    assert presses[-1] >= 1.4 and f.press_block is None and sb.press_confirmed
+
+
+def test_an_instant_attack_is_pressed_on_through_the_blows(clock: Clock) -> None:
+    g, b, sb = channel_book(clock, ELF_KEYS)
+    presses, f, _done = burst_of(clock, g, b, sb, "Fireball", "hit", blow_at=0.0, report=False)
+    assert presses[-1] > 0.8 and f.press_block is None       # (pressed for BURST_MAX, as ever)
+    assert not sb.channel_left(clock.now)
+
+
+def test_a_heal_cut_short_keeps_its_presses(clock: Clock) -> None:
+    g, b, sb = channel_book(clock, PRIEST_KEYS)
+    presses, f, _done = burst_of(clock, g, b, sb, "Healing Prayers", "hit")
+    assert presses[-1] >= 1.9 and f.press_block is None and sb.press_confirmed
+    assert not sb.channel_broken(sb.skill("Healing Prayers") or {}, clock.now)
+
+
+@pytest.mark.parametrize("blow", ["shielded", "dodge"])
+def test_under_the_elf_s_magic_shield_the_channel_goes_on(clock: Clock, blow: str) -> None:
+    g, b, sb = channel_book(clock, ELF_KEYS)
+    shield_up(clock, g, sb)
+    assert sb.shielded(clock.now)
+    presses, f, _done = burst_of(clock, g, b, sb, "Sear", blow)
+    assert presses[-1] >= 1.5 and f.press_block is None and sb.press_confirmed
+
+
+def test_a_magic_shield_never_heard_counts_for_nothing(clock: Clock) -> None:
+    g, b, sb = channel_book(clock, ELF_KEYS, hears=False)
+    shield_up(clock, g, sb)
+    assert not sb.shielded(clock.now)
+    presses, f, _done = burst_of(clock, g, b, sb, "Sear", "dodge")
+    assert presses[-1] < 0.8 and f.press_block == "again"
+
+
+def test_a_magic_shield_past_its_ten_seconds_holds_no_blow_off(clock: Clock) -> None:
+    g, _b, sb = channel_book(clock, ELF_KEYS)
+    shield_up(clock, g, sb)
+    assert sb.shielded(clock.now, 5.0) and not sb.shielded(clock.now, 11.0)
+    clock.advance(10.0)
+    assert not sb.shielded(clock.now)
+
+
+def test_a_blow_as_the_burst_runs_out_counts_no_refusal(clock: Clock) -> None:
+    g, b, sb = channel_book(clock, ELF_KEYS)
+    _presses, f, done = burst_of(clock, g, b, sb, "Sear", "hit", blow_at=2.65, report=False)
+    assert not done and f.refused_run == 0 and "Sear" not in sb.refused
+
+
+def test_with_the_press_burst_off_the_channel_is_waited_for_until_a_blow_breaks_it(clock: Clock) -> None:
+    _g, b, sb = channel_book(clock, ELF_KEYS, profile={"press_burst": False})
+    sb.pressed(sb.skill("Sear") or {}, clock.now)
+    clock.advance(0.5)
+    assert sb.ready_in(clock.now) == pytest.approx(1.5 + combat.CHANNEL_SLACK - 0.5)
+    sb._note_swing(swing(clock.now, result=2), ME)            # dodged: nothing broke it
+    assert sb.channel_left(clock.now)
+    b.hp -= 500
+    assert not sb.channel_left(clock.now) and not sb.gcd_wait(clock.now)
+    b.hp += 500                                                # (healed since: still broken)
+    assert not sb.channel_left(clock.now)
+
+
+def test_a_step_ends_the_channel_we_would_wait_for(clock: Clock) -> None:
+    _g, b, sb = channel_book(clock, ELF_KEYS)
+    sb.pressed(sb.skill("Sear") or {}, clock.now)
+    clock.advance(0.5)
+    assert sb.channel_left(clock.now)
+    b.x += 1.0                                     # walking off (a zone, a boss)
+    assert not sb.channel_left(clock.now) and not sb.gcd_wait(clock.now)
+    b.x -= 1.0                                     # (back where it was pressed: it stays over)
+    assert not sb.channel_left(clock.now)
+
+
+def test_leap_gouge_keeps_its_own_wait(clock: Clock) -> None:
+    _g, _b, sb = channel_book(clock, ["Blade Strike", "Leap Gouge"])
+    leap = sb.skill("Leap Gouge") or {}
+    assert sb.channelled(leap)                     # a blow breaks it, as any channel
+    sb.pressed(leap, clock.now)
+    assert not sb.channel_left(clock.now)          # ... but its wait is the leap's (fighting._leap_in)
+
+
+def test_a_dead_monster_ends_the_wait_for_the_channel(clock: Clock) -> None:
+    _g, _b, sb = channel_book(clock, ELF_KEYS)
+    sb.target_id = -5
+    sb.pressed(sb.skill("Sear") or {}, clock.now)
+    assert sb.channel_left(clock.now)
+    sb.forget_target(-5)
+    assert not sb.channel_left(clock.now)
+
+
+def test_a_freed_channel_is_no_channel_to_wait_for(clock: Clock) -> None:
+    _g, _b, sb = channel_book(clock, ["Fireball", "Pyroblast"])
+    assert sb.fire is not None
+    sb.fire.available_to_channel_without_penalty = True
+    sb.pressed(sb.skill("Pyroblast") or {}, clock.now)
+    assert not sb.channel_left(clock.now)
