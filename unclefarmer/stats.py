@@ -990,6 +990,8 @@ class Tally:
         rec: Record = {
             "character": self.character,
             **({"profile": self.profile} if self.profile else {}),
+            # why it stopped, once it has: the run's own record alone, its jobs didn't end it
+            **({"why": self.why} if self.why and key == self.main else {}),
             "run": self.title if key == self.main else tool_name(key),
             "kind": FARMING if farming else TOOL,
             "start": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.started)),
@@ -1030,8 +1032,6 @@ class Tally:
             rec["shard_value"] = sum(v * self.prices.get(n.lower(), 0) for n, v in picked.items() if is_shard(n))
         else:
             rec["tool"] = key
-        if key == self.main and self.why:
-            rec["why"] = self.why        # (the run's own record alone: its jobs didn't end it)
         if key == self.main:
             paused = self.paused_s + (end - self.since if self.doing is None else 0.0)
             rec["paused_minutes"] = round(paused / 60.0, 1)
