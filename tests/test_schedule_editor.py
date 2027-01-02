@@ -126,6 +126,27 @@ def test_skip_this_time_is_offered_only_while_one_waits(tmp_path: Path, monkeypa
         frame.Destroy()
 
 
+def test_the_skip_button_follows_the_clock_while_the_window_is_open(tmp_path: Path) -> None:
+    _app = wx.GetApp() or wx.App(False)
+    frame = wx.Frame(None)
+    clock = [NOW]
+    sch = schedule.Scheduler(str(tmp_path / "schedules.json"))
+    sch.add({**stored(), "time": "13:00"}, NOW)
+    window = gui_schedules.SchedulesDialog(frame, sch, ITEMS, label, [HERO], lambda: clock[0])
+    try:
+        assert window.timer.IsRunning() and not window.skip_btn.IsEnabled()
+        clock[0] = NOW.replace(hour=13, minute=1)           # its time came, the selection didn't move
+        window.timer.Notify()
+        assert window.skip_btn.IsEnabled()
+        clock[0] = clock[0] + schedule.LATE                 # waited too long
+        window.timer.Notify()
+        assert not window.skip_btn.IsEnabled()
+    finally:
+        window.Destroy()
+        assert not window.timer.IsRunning()
+        frame.Destroy()
+
+
 def test_a_skip_that_cannot_be_saved_is_told_in_a_box(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _app = wx.GetApp() or wx.App(False)
     frame = wx.Frame(None)

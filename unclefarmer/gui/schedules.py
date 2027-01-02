@@ -16,11 +16,12 @@ from .. import lostmark, schedule, settings, speech
 from ..engine import lost
 from ..i18n import N_, _
 from .common import (Dialog, Form, MARGIN, SECTION_GAP, ask, buttons, error, first_selected, labeled, ok_cancel,
-                     opens, page, pick, select_row, show_text, tabs)
+                     opens, page, pick, select_row, show_text, tabs, when_destroyed)
 from .listgestures import Act, ListGestures
 
 Item = tuple[str, str]          # ("plan" | "script", name), as the Plans tab lists them
 Now = Callable[[], dt.datetime]
+CLOCK_MS = 1000              # how often the open window looks whether a time waits to start
 # The weekday boxes of a schedule, in the order of schedule.DAY_NAMES. The names themselves also write the
 # schedule's sentence ("Monday, Friday"), which must not carry an Alt letter, so each box has its own text.
 DAY_BOXES = (N_("&Monday"), N_("T&uesday"), N_("&Wednesday"), N_("T&hursday"), N_("&Friday"), N_("Saturda&y"),
@@ -220,6 +221,16 @@ class SchedulesDialog(Dialog):
         self.SetSizerAndFit(root)
         self.SetMinSize(wx.Size(640, 400))
         self.fill()
+        # a time comes round, or waits too long, while the window is open: the button follows
+        self.timer = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, lambda e: self.sync(), self.timer)
+        self.timer.Start(CLOCK_MS)
+        when_destroyed(self, self.timer.Stop)
+
+    def Destroy(self) -> bool:  # noqa: N802 (wx's name)
+        # A dialog's own Destroy is carried out later, at idle time: stop the timer now.
+        self.timer.Stop()
+        return super().Destroy()
 
     @property
     def list(self) -> wx.ListCtrl:
@@ -266,7 +277,10 @@ class SchedulesDialog(Dialog):
     def sync(self) -> None:
         if hasattr(self, "add_btn"):
             self.add_btn.Enable(bool(self.available()))
-            self.skip_btn.Enable(self.waiting_selected() is not None)
+            waits = self.waiting_selected() is not None
+            if not waits and self.skip_btn.HasFocus():
+                self.list.SetFocus()            # the keys would be left on a greyed button
+            self.skip_btn.Enable(waits)
 
     def waiting_selected(self) -> schedule.Schedule | None:
         """The selected schedule while one of its times waits to start, else None."""
