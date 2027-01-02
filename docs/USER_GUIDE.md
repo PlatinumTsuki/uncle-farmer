@@ -1063,6 +1063,8 @@ The bot presses no dispel while your MP can't pay for it. If the game shows that
 
 A hit breaks a skill that takes time to cast, such as Divine Fire, Sear or Ice Arrow, unless a shield holds: Ice Shield for a Mage, Magic Shield for an Elf (once the bot has heard it go up). The bot stops pressing a skill a hit has broken, rather than starting it again under the blows. A heal cut short is pressed again.
 
+While a skill is being cast, the bot presses nothing else. With **Press a skill again and again until the game casts it** unticked, it does so only for Ice Arrow and for the Elf's channels cast without Blazing Combo, so a skill the game refused doesn't hold the others back for its casting time.
+
 **Dangerous situations**
 
 The bot treats these situations as dangerous:

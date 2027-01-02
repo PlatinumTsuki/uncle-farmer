@@ -1226,17 +1226,25 @@ class SkillBook:
         return ((press is not None and press.name == x["name"] and self._channel_hurt(now))
                 or any(seen[-1] > sent for seen in swings.values() if seen))
 
+    def _waits_for(self, x: Skill) -> bool:
+        """Whether the other presses wait out this channel. With presses repeated until cast
+        (press_burst), yes. Sent once, a refused one would hold every attack back for its whole casting
+        time, so only the channels that were always waited for: the Mage's arrow, and the Elf's cast as
+        they are, which the player asked for."""
+        return bool(self.b.p.get("press_burst", True)) or self.ice is not None or self._plain_channel(x)
+
     def channel_left(self, now: float) -> float:
         """Seconds until a channel we pressed, still unreported, has surely ended: another press before
-        that would cut it short or be refused. 0 once our HP says a blow broke it, or we walked off. Not
-        Leap Gouge's, whose wait is the leap's own (fighting._leap_in)."""
+        that would cut it short or be refused. 0 once our HP says a blow broke it, or we walked off, and
+        for a channel we don't wait for (_waits_for). Not Leap Gouge's, whose wait is the leap's own
+        (fighting._leap_in)."""
         press: ChannelPress | None = self.__dict__.get("channel_press")
         sent = None if press is None else self.pending.get(press.name)
         if press is None or sent is None or sent == self.channel_over_at:
             return 0.0
         x = self.skill(press.name) or {}
         left = sent + float(x.get("cast") or 0) + CHANNEL_SLACK - now
-        if left <= 0 or x.get("role") == "engage":
+        if left <= 0 or x.get("role") == "engage" or not self._waits_for(x):
             return 0.0
         if self._channel_hurt(now) or self._walked_off():    # (read only while the channel may still run)
             self.channel_over_at = sent

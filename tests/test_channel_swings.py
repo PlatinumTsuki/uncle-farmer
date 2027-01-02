@@ -277,8 +277,16 @@ def test_a_blow_as_the_burst_runs_out_counts_no_refusal(clock: Clock) -> None:
     assert not done and f.refused_run == 0 and "Sear" not in sb.refused
 
 
-def test_with_the_press_burst_off_the_channel_is_waited_for_until_a_blow_breaks_it(clock: Clock) -> None:
-    _g, b, sb = channel_book(clock, ELF_KEYS, profile={"press_burst": False})
+@pytest.mark.parametrize("keys, channel", [(ELF_KEYS, "Sear"), (PRIEST_KEYS, "Divine Fire")])
+def test_sent_once_a_refused_channel_holds_no_press_back(clock: Clock, keys: list[str], channel: str) -> None:
+    _g, _b, sb = channel_book(clock, keys, profile={"press_burst": False})
+    sb.pressed(sb.skill(channel) or {}, clock.now)
+    clock.advance(0.5)                                       # (no report: the game refused it)
+    assert not sb.channel_left(clock.now) and not sb.gcd_wait(clock.now)
+
+
+def test_the_channel_is_waited_for_until_a_blow_breaks_it(clock: Clock) -> None:
+    _g, b, sb = channel_book(clock, ELF_KEYS)
     sb.pressed(sb.skill("Sear") or {}, clock.now)
     clock.advance(0.5)
     assert sb.ready_in(clock.now) == pytest.approx(1.5 + combat.CHANNEL_SLACK - 0.5)

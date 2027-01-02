@@ -279,6 +279,13 @@ def test_a_plain_channel_is_an_ordinary_one_to_the_fight(clock: Clock) -> None:
     assert sb.channel_broken(sb.skill("Pyroblast") or {}, clock.now)
 
 
+def test_a_plain_channel_asked_for_is_waited_for_even_sent_once(clock: Clock) -> None:
+    sb, snap, mob = plain_elf(clock, press_burst=False)
+    assert name_of(sb.pick(snap, mob)) == "Pyroblast"
+    clock.advance(0.5)
+    assert sb.channel_left(clock.now) > 3.5 and sb.gcd_wait(clock.now)
+
+
 def test_a_ready_channel_is_cast_whatever_the_pack_when_ticked(clock: Clock) -> None:
     sb, snap, mob = plain_elf(clock, pack=3, skill_use={"Pyroblast": "ready"})
     assert name_of(sb.pick(snap, mob)) == "Pyroblast"   # the player's choice, with no silent turn
