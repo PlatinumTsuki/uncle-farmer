@@ -616,10 +616,14 @@ def _recover_locked(app: str, record: dict[str, Any]) -> str:
 
 
 def log_error(app: str, message: str) -> None:
+    from . import logversion
+
     path = os.path.join(app, HERE, "recovery.log")
     try:
         safe(path, app)
         with open(path, "a", encoding="utf-8") as stream:
+            if stream.tell() == 0:
+                stream.write(logversion.header(logversion.versions()))
             stream.write(time.strftime("%Y-%m-%d %H:%M:%S ") + message + "\n")
             stream.flush()
             os.fsync(stream.fileno())

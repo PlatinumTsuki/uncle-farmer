@@ -56,7 +56,7 @@
 
 **The game's voice without cutting off NVDA** (untested in game)
 
-- A new box, **The game speaks without cutting off NVDA** (File, Settings, Speech and language; off by default): the game's own lines no longer stop what NVDA is reading. Restart the game once for the new agent (93).
+- A new box, **The game speaks without cutting off NVDA** (File, Settings, Speech and language; off by default): the game's own lines no longer stop what NVDA is reading. Restart the game once for the new agent (94).
 
 **Reply to the last private message, and read or copy a chat line** (untested in game)
 

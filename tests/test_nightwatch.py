@@ -239,7 +239,8 @@ def test_the_app_names_its_threads_for_the_watcher(tmp_path: Path, monkeypatch: 
     from unclefarmer import applog, paths
     monkeypatch.setattr(paths, "LOGS", str(tmp_path))
     applog.thread("run 1234 Hero")
-    tid, what = open(tmp_path / "threads.log", encoding="utf-8").read().rstrip("\n").split("  ")[1:]
+    line = (tmp_path / "threads.log").read_text(encoding="utf-8").splitlines()[-1]
+    tid, what = line.split("  ")[1:]
     assert int(tid) == threading.get_native_id() and what == "run 1234 Hero"
 
 

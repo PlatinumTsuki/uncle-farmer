@@ -1038,7 +1038,7 @@ def read_field_log() -> list[dict[str, Any]]:
     for name in sorted(os.listdir(paths.LOGS)):
         if name.startswith("field-") and name.endswith(".jsonl"):
             with open(os.path.join(paths.LOGS, name), encoding="utf-8") as f:
-                rows.extend(json.loads(line) for line in f)
+                rows.extend(row for row in map(json.loads, f) if "versions" not in row)
     return rows
 
 

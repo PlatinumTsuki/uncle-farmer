@@ -37,7 +37,7 @@ from ...i18n import _
 from ...link import AgentError, AgentLink
 from .base import FrameParts, foreground_pid, tell_done, tell_failed
 
-AGENT_SPEECH_CUT = 93       # `speech cut on|off` (StateServer.VERSION); an older agent answers only the speech state
+AGENT_SPEECH_CUT = 94       #`speech cut on|off` (StateServer.VERSION); an older agent answers only the speech state
 FOLLOW_EVERY = 250          # ms between looks at the window in front
 FRONT = "front"
 GIVE_UP_FOR = 60.0        # seconds a game that never answered is left alone before it is asked again

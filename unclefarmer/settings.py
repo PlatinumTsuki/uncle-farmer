@@ -27,7 +27,7 @@ APP_DEFAULTS: dict[str, Any] = {
     "favorites": {},          # "1", "2", "3" -> the plan or script of Run, Start favorite ("plan:name")
     "game_speech": "running",  # silence the game's own speech: "running" (while a bot runs), "always", "never",
                                # or "front" (each game talks only while its window is in front)
-    "speech_no_cut": False,   # the game's own lines no longer cut off what NVDA is reading (agent 93)
+    "speech_no_cut": False,   # the game's own lines no longer cut off what NVDA is reading (agent 94)
     "fix_voice": True,        # mend the game's voice message player (off: deep, slow voices come back, as the game has it)
     "other_keys": True,       # keys other programs send (NVDA Remote, a controller mapper) count in the game (off: dropped, as the game has it)
     "results_speak": "end",   # speak a run's results: "end" (once, when it stops) or "never"

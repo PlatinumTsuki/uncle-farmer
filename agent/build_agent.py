@@ -9,6 +9,7 @@ Java 8, the version the game runs on.
 """
 
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -43,8 +44,9 @@ def main(argv: list[str] | None = None) -> None:
     sources = [os.path.join(folder, n) for folder, _d, names in os.walk(SRC) for n in names if n.endswith(".java")]
     # --release 8: the game's own Java. UTF-8: the sources hold non-ASCII character literals.
     subprocess.check_call([javac(), "--release", "8", "-encoding", "UTF-8", "-Xlint:all", "-Xlint:-options", "-Werror", "-d", BUILD] + sources)
-    manifest = ("Manifest-Version: 1.0\r\nPremain-Class: %s\r\nCan-Redefine-Classes: true\r\n"
-                "Can-Retransform-Classes: true\r\n\r\n" % PREMAIN)
+    version = runpy.run_path(os.path.join(HERE, "..", "unclefarmer", "__init__.py"))["__version__"]
+    manifest = ("Manifest-Version: 1.0\r\nPremain-Class: %s\r\nImplementation-Version: %s\r\n"
+                "Can-Redefine-Classes: true\r\nCan-Retransform-Classes: true\r\n\r\n" % (PREMAIN, version))
     # Written beside the jar and moved over it in one step: a jar the game loads is never half written
     # (a game that starts, or loads a class, while this runs reads the old jar or the new one whole).
     part = jar_path + ".part"

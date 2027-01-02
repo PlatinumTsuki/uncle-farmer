@@ -21,8 +21,9 @@ import threading
 import time
 import traceback
 from collections.abc import Callable, Generator, Mapping
+from contextvars import ContextVar
 
-from . import jsonio, paths
+from . import jsonio, logversion, paths
 from .errors import carry_on
 
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
@@ -42,6 +43,8 @@ _max_bytes = int(DEFAULT_MAX_MB * 1024 * 1024)
 _backups = DEFAULT_BACKUPS
 ROTATE_RETRY = 60.0         # seconds before a rotation that failed is tried again
 _rotate_after: dict[str, float] = {}     # path -> when its failed rotation may be tried again
+_versions_written: dict[str, set[int | None]] = {}
+agent_version: ContextVar[int | None] = ContextVar("log_agent_version", default=None)
 
 
 def configure(settings: Mapping[str, object] | None = None) -> None:
@@ -129,6 +132,7 @@ def _make_room(path: str) -> None:
         _rotate_after[path] = time.monotonic() + ROTATE_RETRY
     else:
         _rotate_after.pop(path, None)
+        _versions_written.pop(path, None)
 
 
 def _append(what: str, path: str, text: str, fallback: str = "") -> OSError | None:
@@ -144,7 +148,18 @@ def _append(what: str, path: str, text: str, fallback: str = "") -> OSError | No
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 output = open(path, "a", encoding="utf-8", errors="backslashreplace")
             with output:
+                if output.tell() == 0:
+                    _versions_written.pop(path, None)
+                version = agent_version.get()
+                written = _versions_written.setdefault(path, set())
+                add_header = version not in written and (version is not None or not written)
+                if add_header:
+                    values = logversion.versions(version)
+                    output.write(jsonio.dumps({"versions": values}) + "\n" if path.endswith(".jsonl")
+                                 else logversion.header(values))
                 output.write(text)
+            if add_header:
+                written.add(version)
         return None
     except OSError as e:
         _complain(what, e, fallback)
@@ -191,10 +206,14 @@ def character_files(logs: str) -> list[str]:
     return sorted(p for p in glob.glob(pattern) if re.search(r"\.log(?:\.[0-9]+)?$", p) and os.path.isfile(p))
 
 
-def ensure_character(path: str | None) -> None:
+def ensure_character(path: str | None, *, agent: int | None = None) -> None:
     """Create a character's file on discovery, even before the first run."""
-    if path is not None and not os.path.isfile(path):
-        _append("character log", path, "")
+    if path is not None and (agent or not os.path.isfile(path)):
+        token = agent_version.set(agent)
+        try:
+            _append("character log", path, "")
+        finally:
+            agent_version.reset(token)
 
 
 def _record(text: str, level: str, exc: BaseException | None = None) -> str:

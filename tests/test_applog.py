@@ -12,6 +12,7 @@ import time
 import pytest
 
 from unclefarmer import applog
+from unclefarmer import jsonio, logversion
 from pathlib import Path
 from collections.abc import Iterator
 
@@ -20,6 +21,7 @@ from collections.abc import Iterator
 def fresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(applog, "_warned", False)
     monkeypatch.setattr(applog, "_rotate_after", {})
+    monkeypatch.setattr(applog, "_versions_written", {})
     yield
     applog.configure()
 
@@ -29,7 +31,7 @@ def test_write_appends_to_the_days_file(tmp_path: Path, monkeypatch: pytest.Monk
     applog.write("first")
     applog.write("second")
     path = tmp_path / (time.strftime("%Y-%m-%d") + ".log")
-    assert path.read_text(encoding="utf-8") == "first\nsecond\n"
+    assert path.read_text(encoding="utf-8") == logversion.header(logversion.versions()) + "first\nsecond\n"
 
 
 def test_the_level_hides_lines_but_never_a_crash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -66,6 +68,7 @@ def test_rotation_keeps_the_set_number_of_old_files(tmp_path: Path, monkeypatch:
     assert not (tmp_path / (base.name + ".3")).exists()
     assert "line number 4" in base.read_text(encoding="utf-8")
     assert "line number 3" in (tmp_path / (base.name + ".1")).read_text(encoding="utf-8")
+    assert base.read_text(encoding="utf-8").startswith(logversion.header(logversion.versions()))
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="a file held open can't be renamed on Windows only")
@@ -117,7 +120,7 @@ def test_a_rotation_waits_its_pause_before_it_is_tried_again(tmp_path: Path, mon
     monkeypatch.setattr(applog.os, "replace", real)
     applog.write("fourth line")
     assert "third line" in (tmp_path / (base.name + ".1")).read_text(encoding="utf-8")
-    assert base.read_text(encoding="utf-8") == "fourth line\n"
+    assert base.read_text(encoding="utf-8") == logversion.header(logversion.versions()) + "fourth line\n"
 
 
 def test_no_rotation_when_the_size_is_zero(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -144,7 +147,9 @@ def test_dialog_respects_the_level_and_returns_the_error(tmp_path: Path, monkeyp
     assert not (tmp_path / "dialogs.log").exists()
     applog.configure({"log_level": "INFO"})
     assert applog.dialog("kept\n") is None
-    assert (tmp_path / "dialogs.log").read_text(encoding="utf-8") == "kept\n"
+    assert (tmp_path / "dialogs.log").read_text(encoding="utf-8") == (
+        logversion.header(logversion.versions()) + "kept\n"
+    )
     broken = tmp_path / "broken"
     broken.write_text("not a folder", encoding="utf-8")
     monkeypatch.setattr(applog.paths, "LOGS", str(broken))
@@ -186,8 +191,9 @@ def test_character_logs_use_separate_paths_and_never_mix(tmp_path: Path, monkeyp
     assert second and Path(second) == logs / "chars/s2/elf/1001/Same.log"
     applog.ensure_character(first)
     applog.ensure_character(second)
-    assert Path(first).read_text(encoding="utf-8") == ""
-    assert Path(second).read_text(encoding="utf-8") == ""
+    header = logversion.header(logversion.versions())
+    assert Path(first).read_text(encoding="utf-8") == header
+    assert Path(second).read_text(encoding="utf-8") == header
 
     def activity(args: tuple[str, str]) -> None:
         path, line = args
@@ -196,12 +202,39 @@ def test_character_logs_use_separate_paths_and_never_mix(tmp_path: Path, monkeyp
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(activity, [(first, "Hunt"), (second, "Cast")]))
-    a = Path(first).read_text(encoding="utf-8").splitlines()
-    b = Path(second).read_text(encoding="utf-8").splitlines()
+    a = Path(first).read_text(encoding="utf-8").removeprefix(header).splitlines()
+    b = Path(second).read_text(encoding="utf-8").removeprefix(header).splitlines()
     assert len(a) == len(b) == 40
     assert all("INFO" in line and "Hunt" in line and "Cast" not in line for line in a)
     assert all("INFO" in line and "Cast" in line and "Hunt" not in line for line in b)
     assert not list(logs.glob("*.log"))
+
+
+def test_discovery_then_character_run_records_each_known_version_once(tmp_path: Path) -> None:
+    path = str(tmp_path / "hero.log")
+    applog.ensure_character(path)
+    applog.ensure_character(path, agent=42)
+    applog.ensure_character(path, agent=42)
+    applog.character(path, "first run")
+    applog.ensure_character(path, agent=43)
+    assert Path(path).read_text(encoding="utf-8").splitlines()[:2] == [
+        logversion.header(logversion.versions()).rstrip(),
+        logversion.header(logversion.versions(42)).rstrip(),
+    ]
+    assert Path(path).read_text(encoding="utf-8").count("| Agent=42") == 1
+    assert Path(path).read_text(encoding="utf-8").count("| Agent=43") == 1
+
+
+def test_field_header_is_valid_jsonl(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(applog.paths, "LOGS", str(tmp_path))
+    token = applog.agent_version.set(42)
+    try:
+        applog.field({"who": "Hero"})
+    finally:
+        applog.agent_version.reset(token)
+    lines = next(tmp_path.glob("*.jsonl")).read_text(encoding="utf-8").splitlines()
+    assert jsonio.loads(lines[0]) == {"versions": logversion.versions(42)}
+    assert jsonio.loads(lines[1])["who"] == "Hero"
 
 
 def test_character_crash_preserves_traceback_and_path_is_safe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
