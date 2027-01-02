@@ -1789,6 +1789,9 @@ msgstr "Değişiklikler kaydedince uygulanır."
 msgid "Changes are a draft until Save."
 msgstr "Değişiklikler Kaydet'e kadar taslaktır."
 
+msgid "Channel Pyroblast and &Blazing Storm without Blazing Combo (Elf)"
+msgstr "Blazing Combo olmadan Pyroblast ve &Blazing Storm kanalize et (Elf)"
+
 msgid "Channels"
 msgstr "Kanallar"
 

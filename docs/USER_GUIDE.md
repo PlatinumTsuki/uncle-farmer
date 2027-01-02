@@ -1110,6 +1110,8 @@ To disable these combinations, untick **Use the combos of the activated talents*
 
 The Elf's Pyroblast and Blazing Storm are channelled skills that only the Blazing Combo frees. Without that talent, or with the box unticked, they are never cast, even when you set them to **Whenever it's ready**; the bot says so when it reads your skills.
 
+If you don't have the Blazing Combo talent, you can tick **Channel Pyroblast and Blazing Storm without Blazing Combo (Elf)** on the **Fighting** page of Advanced settings (off by default). The bot then casts them through their casting time: Blazing Storm when it would hit two monsters or more, Pyroblast otherwise. As with any skill that takes time to cast, it does so only when no monster's next blow would break it (or under your Magic Shield), never while walking, and only when your MP can pay for it. With the talent, nothing changes.
+
 **Suppress and Vengeance**
 
 The game only takes a Warrior's Suppress after the monster dodged your last attack, and an Orc's Vengeance after you dodged an attack. Tick **Use Suppress and Vengeance right after a dodge** on the **Fighting** page of Advanced settings (off by default) and the bot uses them at that moment: Suppress on the monster that dodged, before your next attack, and Vengeance within 3 seconds of your dodge, once for each dodge. This needs **agent version 28 or newer**. A skill set to **Never** is left alone; one set to **Whenever it's ready** waits for the dodge too. With the box unticked, nothing changes.

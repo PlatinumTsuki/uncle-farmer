@@ -1801,6 +1801,9 @@ msgstr "Los cambios se aplican al guardar."
 msgid "Changes are a draft until Save."
 msgstr "Los cambios son un borrador hasta que pulses Guardar."
 
+msgid "Channel Pyroblast and &Blazing Storm without Blazing Combo (Elf)"
+msgstr "Canalizar Pyroblast y &Blazing Storm sin Blazing Combo (Elf)"
+
 msgid "Channels"
 msgstr "Canales"
 

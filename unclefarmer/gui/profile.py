@@ -1268,6 +1268,8 @@ class AdvancedDialog(Dialog):
                                    p.get("press_burst", True))
         self.dodge_skills = f.check(_("Use Suppress and &Vengeance right after a dodge"),
                                     p.get("use_dodge_skills", False))
+        self.plain_channels = f.check(_("Channel Pyroblast and &Blazing Storm without Blazing Combo (Elf)"),
+                                      p.get("elf_plain_channels", False))
         self.chase = f.number(_("&Chase monsters up to this many steps away (patrol loops):"),
                               p.get("chase_range", 40), 5, 150)
         self.open_chests = f.check(_("&Open the chests that turn up while farming"), p.get("open_chests", True))
@@ -1401,6 +1403,7 @@ class AdvancedDialog(Dialog):
         self.no_damage_casts.SetValue(int(d["no_damage_casts"]))
         self.press_burst.SetValue(bool(d["press_burst"]))
         self.dodge_skills.SetValue(bool(d["use_dodge_skills"]))
+        self.plain_channels.SetValue(bool(d["elf_plain_channels"]))
         self.chase.SetValue(int(d["chase_range"]))
         self.target_mode.SetSelection(int(d["target_mode"]))
         self.smart.SetValue(bool(d["smart_skills"]))
@@ -1485,6 +1488,7 @@ class AdvancedDialog(Dialog):
         p["no_damage_casts"] = self.no_damage_casts.GetValue()
         p["press_burst"] = self.press_burst.GetValue()
         p["use_dodge_skills"] = self.dodge_skills.GetValue()
+        p["elf_plain_channels"] = self.plain_channels.GetValue()
         p["chase_range"] = self.chase.GetValue()
         p["open_chests"] = self.open_chests.GetValue()
         p["no_kill_minutes"] = self.no_kill.GetValue() if self.no_kill_on.GetValue() else 0

@@ -1798,6 +1798,9 @@ msgstr "As alterações serão aplicadas ao salvar."
 msgid "Changes are a draft until Save."
 msgstr "As alterações são um rascunho até serem salvas."
 
+msgid "Channel Pyroblast and &Blazing Storm without Blazing Combo (Elf)"
+msgstr "Canalizar P&yroblast e Blazing Storm sem Blazing Combo (Elf)"
+
 msgid "Channels"
 msgstr "Canais"
 

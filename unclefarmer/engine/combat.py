@@ -435,7 +435,8 @@ class SkillBook:
     sound_cursor = 0                             # the agent's sequence number of the newest sound read
     last_press_skill: str | None = None          # the skill of last_press
     talents: frozenset[str] = frozenset()        # the activated talents (load)
-    swap_attack: Any = None                      # the game's follow / stationary swap, as last read
+    talents_known = False                        # the game's talent list was read with the skills
+    swap_attack: Any = None                     # the game's follow / stationary swap, as last read
     told: frozenset[str] = frozenset()           # the lines of this reading of the skills (_say)...
     told_before: frozenset[str] = frozenset()    # ... and of the one before, not said again
     _last_big = False                            # the last pick's target was a long fight (fallback)
@@ -517,12 +518,17 @@ class SkillBook:
     def _swing_breaks(self, s: Skill, now: float) -> bool:
         """A channel a monster's next swing would break before it ends (channel_safe). A combo's
         channels (classplay combo_channels) keep their own rules: they are pressed only once freed,
-        and then have no channel to break."""
+        and then have no channel to break - unless the player has them cast as they are (the Elf's
+        without Blazing Combo: plain_channel)."""
         if not s.get("cast") or s.get("role") in NEVER:
             return False
-        if s["name"] in self.class_play.combo_channels:
+        if s["name"] in self.class_play.combo_channels and not self._plain_channel(s):
             return False
         return not self.channel_safe(s, now)
+
+    def _plain_channel(self, s: Skill) -> bool:
+        """A channel of a combo cast as it is, its combo's talent not there (the Elf's, elf_combos)."""
+        return self.fire is not None and self.fire.plain_channel(s)
 
     # The class's free channel (the Elf's, elf_combos): what the picker, the fight and the walk ask.
     def unpenalized(self, s: Skill) -> bool:
@@ -647,6 +653,7 @@ class SkillBook:
         names: dict[int, str] = {r["id"]: r["name"] for r in sk["combat"]}
         talents = combo_rules.active_talents(sk)
         self.talents = frozenset(talents)
+        self.talents_known = isinstance(sk.get("talents"), list)
         # the class is the one whose skill list holds most of ours
         know = knowledge()
         learned = set(names.values())
@@ -1147,6 +1154,8 @@ class SkillBook:
         downed: dict[int, float] = self.__dict__.get("downed") or {}
         frozen: dict[int, float] = self.ice.frozen if self.ice is not None else {}
         start = now + CHANNEL_START
+        if self._plain_channel(s) and self.shielded(now, start + d - now):
+            return True               # the Elf's Magic Shield holds the blows off it
         for mid, seen in swings.items():
             if not seen or now - seen[-1] > SWING_SEEN or downed.get(mid, -1.0) >= seen[-1]:
                 continue
@@ -2517,8 +2526,9 @@ class SkillBook:
             choice = concentrated(self.combos, v)
         if choice:
             return choice
-        # 3. a long fight: debuffs once per cooldown (Viper Sting, Sear, Armor Break ...)
-        choice = self._long_fight_choice(v)
+        # 3. a long fight: debuffs once per cooldown (Viper Sting, Sear, Armor Break ...), then the
+        # channel an Elf without Blazing Combo casts on request (elf_combos plain_pick)
+        choice = self._long_fight_choice(v) or (self.fire.plain_pick(v) if self.fire is not None else None)
         # 4. A target past our base attack's reach that a shot at the marked targets still reaches:
         # the shot instead of a walk. (Nearer, _damage_choice weighs it by its marks.)
         need = getattr(self.b, "pack_min", 3)

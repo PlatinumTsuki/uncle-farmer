@@ -119,6 +119,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "no_damage_casts": 3,     # or this many of our own casts landing with no damage
     "press_burst": True,      # press a skill again and again until the game casts it (most casts per cooldown)
     "use_dodge_skills": False,  # Suppress and Vengeance right after a dodge (engine/dodges.py)
+    "elf_plain_channels": False,  # Pyroblast and Blazing Storm cast as channels without Blazing Combo (Elf)
     "hp_potion": "auto",      # "auto": the strongest red potion on the hotkeys; or a potion's name
     "hp_key": "auto",         # old profiles: a key typed by hand; "auto" = the slot holding hp_potion
     "hp_below": "auto",       # percent, or "auto": as soon as one potion's worth is missing (engine/potions.py)
@@ -408,6 +409,7 @@ class Profile(BaseModel):
     no_damage_casts: int = PROFILE_DEFAULTS["no_damage_casts"]
     press_burst: bool = PROFILE_DEFAULTS["press_burst"]
     use_dodge_skills: bool = PROFILE_DEFAULTS["use_dodge_skills"]
+    elf_plain_channels: bool = PROFILE_DEFAULTS["elf_plain_channels"]
     hp_potion: str = PROFILE_DEFAULTS["hp_potion"]
     hp_key: str = PROFILE_DEFAULTS["hp_key"]
     hp_below: Auto | None = PROFILE_DEFAULTS["hp_below"]

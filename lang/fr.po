@@ -1802,6 +1802,9 @@ msgstr "Les modifications s'appliquent à l'enregistrement."
 msgid "Changes are a draft until Save."
 msgstr "Les modifications restent un brouillon jusqu'à l'enregistrement."
 
+msgid "Channel Pyroblast and &Blazing Storm without Blazing Combo (Elf)"
+msgstr "Canaliser P&yroblast et Blazing Storm sans Blazing Combo (Elf)"
+
 msgid "Channels"
 msgstr "Canaux"
 

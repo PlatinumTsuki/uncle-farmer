@@ -19,7 +19,8 @@ from .keyboard import class_of as class_of    # (the character's class as its la
 FIGHTING_KEYS = ("attack_style", "fight_back", "nearest_monster", "fight_locked", "shoot_while_walking",
                  "skills_by_slot", "use_buffs", "use_dispel", "use_combos", "fill_empty_keys", "skill_page_one",
                  "attack_range", "attack_gap", "pull_range", "fight_timeout", "no_damage_timeout",
-                 "no_damage_casts", "press_burst", "use_dodge_skills", "chase_range", "target_mode", "smart_skills",
+                 "no_damage_casts", "press_burst", "use_dodge_skills", "elf_plain_channels", "chase_range", "target_mode",
+                 "smart_skills",
                  "points_every", "mp_check_every", "skill_use", "skill_use_others")
 SKILL_KEYS = ("skill_use", "skill_use_others")      # named by skill: only for the same class
 TEAM_KEYS = ("team_accept", "team_accept_who", "team_accept_list", "team_remove_offline", "team_offline_every",

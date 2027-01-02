@@ -1732,6 +1732,9 @@ msgstr ""
 msgid "Changes are a draft until Save."
 msgstr ""
 
+msgid "Channel Pyroblast and &Blazing Storm without Blazing Combo (Elf)"
+msgstr ""
+
 msgid "Channels"
 msgstr ""
 

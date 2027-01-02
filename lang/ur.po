@@ -1792,6 +1792,10 @@ msgstr "Tabdeeliyan mahfooz karne par laagu hongi."
 msgid "Changes are a draft until Save."
 msgstr "Tabdeeliyan mahfooz karne tak draft hain."
 
+msgid "Channel Pyroblast and &Blazing Storm without Blazing Combo (Elf)"
+msgstr ""
+"Blazing Combo ke baghair Pyroblast aur &Blazing Storm channel karein (Elf)"
+
 msgid "Channels"
 msgstr "Channels"
 

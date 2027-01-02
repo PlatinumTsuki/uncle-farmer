@@ -184,6 +184,7 @@ class _ChannelView(Protocol):
 class View(_ChannelView, Protocol):
     """What the free channel sees of one pick (combat._PickView)."""
 
+    skills: list[Skill]
     me: dict[str, Any]
     target: dict[str, Any]
     up: int
@@ -264,8 +265,39 @@ class ElfFire:
         return unpenalized(s, self.available_to_channel_without_penalty)
 
     def restricted(self, s: Skill) -> bool:
-        """A channel a combo hasn't freed: never pressed as it is."""
-        return s["name"] in CHANNEL_SKILLS and not self.available_to_channel_without_penalty
+        """A channel a combo hasn't freed: never pressed as it is, unless the player has them cast so
+        (plain) and our MP, as last read, pays for it: one it can't would only be refused after its whole
+        casting time."""
+        if s["name"] not in CHANNEL_SKILLS or self.available_to_channel_without_penalty:
+            return False
+        magic: tuple[float, float] | None = getattr(getattr(self.book, "b", None), "heal_magic", None)
+        return not self.plain() or (magic is not None and magic[0] < float(s.get("mana") or 0))
+
+    # ---------------------------------------------------------------- without Blazing Combo, on request
+    def plain(self) -> bool:
+        """The player's ticked box (elf_plain_channels), and talents read that don't have Blazing Combo:
+        Pyroblast and Blazing Storm are then ordinary channels, cast through their casting time. With the
+        talent, or with the talents not read, nothing changes."""
+        book = self.book
+        p: dict[str, Any] = getattr(getattr(book, "b", None), "p", {})       # (a test's stand-in book has none)
+        return bool(p.get("elf_plain_channels")) and book.talents_known and BLAZING_COMBO not in book.talents
+
+    def plain_channel(self, s: Skill) -> bool:
+        return s["name"] in CHANNEL_SKILLS and self.plain()
+
+    def plain_pick(self, v: View) -> Skill | None:
+        """The channel to cast as it is (plain): Blazing Storm when it would hit two monsters or more, else
+        Pyroblast, when the pick has it (ready, within our MP, and no monster's swing would break it).
+        The pick's own damage choice is left neither of them: a channel does less for its time than an
+        ordinary attack, so it would never take Pyroblast, and Blazing Storm only on three."""
+        if not self.plain():
+            return None
+        storm = next((s for s in v.skills if s["name"] == BLAZING_STORM), None)
+        self.last_pack_size = v.area_hits(storm) if storm is not None else 1
+        name = BLAZING_STORM if self.last_pack_size >= 2 else PYROBLAST
+        choice = next((s for s in v.skills if s["name"] == name and v.in_range(s)), None)
+        v.skills[:] = [s for s in v.skills if s["name"] not in CHANNEL_SKILLS]
+        return choice
 
     # ---------------------------------------------------------------- the book read again
     def combos_taken(self) -> None:
@@ -284,7 +316,7 @@ class ElfFire:
         """A channel that only Blazing Combo frees is never pressed without it, whatever its use is set
         to: said when the skills are read, so that "Whenever it's ready" isn't believed."""
         chain = self.chain
-        if chain is not None and chain.has_talent(BLAZING_COMBO):
+        if (chain is not None and chain.has_talent(BLAZING_COMBO)) or self.plain():
             return
         for row in self.book.slots.values():
             for x in row:
@@ -419,8 +451,8 @@ class ElfFire:
     # (the fight's burst, the presses on its walk to the next monster, the walk round a boss: a channel
     # of ours is only ever picked freed of its channel)
     def channel(self, name: str) -> bool:
-        """A press of this skill is one of a channel of ours."""
-        return name in CHANNEL_SKILLS
+        """A press of this skill is one of a free channel of ours (one cast as it is, plain, is not)."""
+        return name in CHANNEL_SKILLS and not self.plain()
 
     def judged(self, s: Skill) -> Skill:
         """The channel as the checks between its presses see it: pressing took the permission from the

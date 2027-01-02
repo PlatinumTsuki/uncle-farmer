@@ -202,6 +202,98 @@ def test_the_dispel_s_report_is_ours_in_the_game_s_own_spelling(clock: Clock) ->
     assert "Purification" not in sb.pending and sb.press_confirmed
 
 
+# ---------------------------------------------------------------- without Blazing Combo, on request
+PLAIN = {"elf_plain_channels": True}
+CHANNELS = ["Fireball", "Pyroblast", "Blazing Storm", "Magic Shield"]
+
+
+def plain_elf(clock: Clock, talents: tuple[str, ...] = (), pack: int = 1,
+              **prof: Any) -> tuple[combat.SkillBook, dict[str, Any], dict[str, Any]]:
+    """An Elf without Blazing Combo (unless given), her box ticked, with `pack` Wolves in front."""
+    game = Game(clock, CHANNELS, list(talents))
+    sb = combat.SkillBook(as_parts(PickerBot(game, {**PLAIN, **prof})))
+    me = {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}
+    mobs = [{"id": -5 - i, "x": 54, "y": 50 + i, "hp": 500000, "maxhp": 500000, "name": "Wolf", "kind": "monster",
+             "side": 1} for i in range(pack)]
+    clock.advance(30.0)
+    return sb, {"self": me, "entities": [me, *mobs]}, mobs[0]
+
+
+def struck_by(clock: Clock, sb: combat.SkillBook) -> None:
+    sb._note_swing({"t": int(clock.now * 1000), "caster": -9, "hits": [[ME, 3, 500]]}, ME)
+
+
+@pytest.mark.parametrize("pack, expected", [(1, "Pyroblast"), (2, "Blazing Storm"), (4, "Blazing Storm")])
+def test_ticked_without_blazing_combo_the_channel_the_pack_calls_for_is_cast(clock: Clock, pack: int,
+                                                                             expected: str) -> None:
+    sb, snap, mob = plain_elf(clock, pack=pack)
+    assert name_of(sb.pick(snap, mob)) == expected
+
+
+@pytest.mark.parametrize("talents, prof", [((), {"elf_plain_channels": False}), (("Blazing Combo",), {})])
+def test_unticked_or_with_blazing_combo_the_channels_stay_for_the_combo(clock: Clock, talents: tuple[str, ...],
+                                                                        prof: dict[str, Any]) -> None:
+    sb, snap, mob = plain_elf(clock, talents, pack=2, **prof)
+    assert name_of(sb.pick(snap, mob)) == "Fireball"
+    storm = sb.skill("Blazing Storm")
+    assert storm is not None and sb.fire is not None and sb.fire.restricted(storm)
+    assert sb.fire.channel("Blazing Storm")            # the combo's free channel, as before
+
+
+def test_talents_not_read_channel_nothing(clock: Clock) -> None:
+    sb, snap, mob = plain_elf(clock)
+    sb.talents_known = False
+    assert name_of(sb.pick(snap, mob)) == "Fireball"
+
+
+def test_a_plain_channel_waits_for_the_swings_unless_magic_shield_holds_them(clock: Clock) -> None:
+    sb, snap, mob = plain_elf(clock)
+    struck_by(clock, sb)
+    assert name_of(sb.pick(snap, mob)) == "Fireball"   # 4.5 s: the next swing would break it
+    sb.used["Magic Shield"] = clock.now
+    clock.advance(1.6)
+    struck_by(clock, sb)
+    assert name_of(sb.pick(snap, mob)) == "Pyroblast"
+
+
+def test_no_plain_channel_on_the_move_or_our_mp_can_t_pay(clock: Clock) -> None:
+    sb, snap, mob = plain_elf(clock)
+    sb.on_the_move = True
+    assert name_of(sb.pick(snap, mob)) == "Fireball"
+    sb.on_the_move = False
+    clock.advance(1.6)
+    sb.b.heal_magic = 1000.0, 100000.0
+    assert name_of(sb.pick(snap, mob)) == "Fireball"
+    clock.advance(1.6)
+    sb.b.heal_magic = 90000.0, 100000.0
+    assert name_of(sb.pick(snap, mob)) == "Pyroblast"
+
+
+def test_a_plain_channel_is_an_ordinary_one_to_the_fight(clock: Clock) -> None:
+    sb, snap, mob = plain_elf(clock)
+    assert name_of(sb.pick(snap, mob, burst=True)) == "Pyroblast"
+    assert sb.fire is not None and not sb.fire.channel("Pyroblast")     # not given back as a free one
+    assert sb.channel_left(clock.now) > 4.0
+    clock.advance(0.5)
+    struck_by(clock, sb)                                # a blow: not pressed again (the burst's look)
+    assert sb.channel_broken(sb.skill("Pyroblast") or {}, clock.now)
+
+
+def test_ready_without_the_talent_is_not_said_left_out_when_ticked(clock: Clock) -> None:
+    sb, _snap, _mob = plain_elf(clock, skill_use={"Pyroblast": "ready"})
+    assert sb.fire is not None
+    said: list[str] = []
+
+    def say(line: str, speak: bool = False) -> None:
+        said.append(line)
+
+    sb.fire.tell_left_out(say)
+    assert not said
+    sb.b.p["elf_plain_channels"] = False
+    sb.fire.tell_left_out(say)
+    assert said                                        # unticked: said, as before
+
+
 def test_a_channel_s_quick_report_still_times_the_trip_to_the_game(clock: Clock) -> None:
     # only the Mage leaves a channel's report out of the press-to-report time
     sb, _game, _snap, _mob = elf(clock, ["Fireball", "Pyroblast"])
