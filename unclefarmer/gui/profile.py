@@ -1357,6 +1357,7 @@ class AdvancedDialog(Dialog):
         # (the bot quotes this text when a stuck walk is kept from the hearthstone: travel.STONES_BOX)
         self.travel_items = f.check(_(travel.STONES_BOX), p.get("use_travel_items", False))
         self.teleport_skills = f.check(_(travel.SKILLS_BOX), p.get("use_teleport_skills", True))
+        self.remember_exits = f.check(_(travel.REMEMBER_EXITS_BOX), p.get("remember_exits", False))
         f = group(panel, box, _("Ending a run"))
         self.end_safe = f.check(_("&End on a map without monsters when the run began in a dungeon, at an unread "
                                   "place or where monsters spawn (off: stay where it stops)"), p.get("end_safe", True))
@@ -1526,6 +1527,7 @@ class AdvancedDialog(Dialog):
         p["vip"] = self.vip.GetValue()
         p["use_travel_items"] = self.travel_items.GetValue()
         p["use_teleport_skills"] = self.teleport_skills.GetValue()
+        p["remember_exits"] = self.remember_exits.GetValue()
         p["end_safe"] = self.end_safe.GetValue()
         p["points_every"] = points_every
         p["mp_check_every"] = self.mp_every.GetValue()

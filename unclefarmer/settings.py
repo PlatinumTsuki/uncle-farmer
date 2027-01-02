@@ -345,6 +345,9 @@ PROFILE_DEFAULTS: dict[str, Any] = {
                                # run with the hearthstone", the flight at low HP, a script's `hearthstone` and `use`,
                                # the `home` message
     "use_teleport_skills": True,  # a Mage's / Elf's teleport skill (mana only, no item): when it saves walking
+    # An exit that twice in a trip led to another map than the map data says is written down and left out of
+    # later plans for 14 days, unless there is no other way (travel.wrong_doors). Off: a trip's own judgement only.
+    "remember_exits": False,
     "hearth_home": "",        # the square the hearthstone takes this character to (learned)
     "action_menu_key": "lctrl+enter",   # the game's Action menu (W_LOCAL_OPTION): has "leave" in instances
     # Restock: [{"item": "Large Red Potion", "min": 20, "stock": 200, "storage_first": true, "buy": true}]
@@ -608,6 +611,7 @@ class Profile(BaseModel):
     vip: bool = PROFILE_DEFAULTS["vip"]
     use_travel_items: bool = PROFILE_DEFAULTS["use_travel_items"]
     use_teleport_skills: bool = PROFILE_DEFAULTS["use_teleport_skills"]
+    remember_exits: bool = PROFILE_DEFAULTS["remember_exits"]
     hearth_home: str = PROFILE_DEFAULTS["hearth_home"]
     action_menu_key: str = PROFILE_DEFAULTS["action_menu_key"]
     restock: list[Any] = PROFILE_DEFAULTS["restock"]

@@ -46,6 +46,7 @@ import math
 import os
 import re
 import threading
+import time
 from collections.abc import Callable, Collection, Hashable, Mapping, Sequence
 from typing import Any, Literal, TypeAlias, cast, overload
 
@@ -509,6 +510,125 @@ def arrival_of(leg: Mapping[str, Any]) -> tuple[int, Point] | None:
     return None if seen is None else (int(dest), seen)
 
 
+# Exits remembered as leading elsewhere (REMEMBER_EXITS_BOX, off by default): one that twice in a trip ended on
+# another map than the map data says is written to profiles/_learned_doors.json and left out of later plans -
+# never when that leaves no way. Forgotten once it leads where the data says, or after DOOR_KEPT seconds.
+DOORS_FILE = "_learned_doors.json"
+DOOR_KEPT = 14 * 86400.0
+
+
+def _doors_path() -> str:
+    return os.path.join(paths.PROFILES, DOORS_FILE)
+
+
+def _exit_row(mid: int, exit_i: int) -> Row | None:
+    exits: list[Row] = atlas.maps().get(mid, {}).get("exits", [])
+    return exits[exit_i] if 0 <= exit_i < len(exits) else None
+
+
+def _read_doors(where: str) -> dict[str, Any]:
+    """The remembered exits' file as it is ({} when there is none). OSError when it can't be read,
+    ValueError when it is broken."""
+    raw: object = json.read(where, {})
+    if not json.is_object(raw):
+        raise ValueError("%s isn't a JSON object" % where)
+    return raw
+
+
+def _door_of(key: str, row: object, now: float) -> tuple[int, int] | None:
+    """(map, exit index) of a remembered exit that still counts, else None: not an entry this version reads,
+    older than DOOR_KEPT (or dated as far ahead: a clock since put right), or an exit the map data has
+    changed since (another destination or place)."""
+    found = re.fullmatch(r"([0-9]+)\|([0-9]+)", key)
+    if found is None or not json.is_object(row):
+        return None
+    at = row.get("at")
+    if isinstance(at, bool) or not isinstance(at, (int, float)) or not abs(now - at) <= DOOR_KEPT:
+        return None
+    mid, exit_i = int(found[1]), int(found[2])
+    e = _exit_row(mid, exit_i)
+    if e is None or e.get("dest") != row.get("dest") or e.get("stand") != row.get("stand"):
+        return None
+    return mid, exit_i
+
+
+def wrong_doors(now: float | None = None) -> set[tuple[int, int]]:
+    """(map, exit index) of the exits remembered as leading elsewhere. A file that can't be read, or is
+    broken, remembers nothing (and is not written here)."""
+    now = time.time() if now is None else now
+    where = _doors_path()
+    with json.lock_for(where):
+        try:
+            rows = _read_doors(where)
+        except (OSError, ValueError):
+            return set()
+    return {door for k, v in rows.items() for door in [_door_of(k, v, now)] if door is not None}
+
+
+def remember_door(mid: int, exit_i: int, got: int, now: float | None = None) -> str:
+    """Remember that exit exit_i of mid led to map got. The line for a player to report, "" when nothing
+    was written (an exit the data doesn't have, a file that can't be read or saved). A broken file is
+    copied aside as .corrupt first, never written over without that copy."""
+    e = _exit_row(mid, exit_i)
+    if e is None or e.get("dest") is None or not e.get("stand"):
+        return ""
+    entry: dict[str, Any] = {"dest": e["dest"], "got": int(got), "stand": e["stand"]}
+    where = _doors_path()
+    with json.lock_for(where):
+        try:
+            # read as it is now: another game of ours may have written one since (waited for: a write
+            # without the read loses the others)
+            rows = keepkeys.patiently(lambda: _read_doors(where))
+        except ValueError:
+            if json.copy_aside(where) is None:
+                return ""
+            rows = {}
+        except OSError as err:
+            applog.write("couldn't read %s, so the exit isn't remembered: %s" % (where, err), "WARNING")
+            return ""
+        rows["%d|%d" % (mid, exit_i)] = {**entry, "at": int(time.time() if now is None else now)}
+        try:
+            json.save(where, rows)
+        except OSError as err:
+            applog.write("couldn't save %s, so the exit isn't remembered: %s" % (where, err), "WARNING")
+            return ""
+    return json.dumps({"map": int(mid), "exit": int(exit_i), **entry})
+
+
+def forget_door(mid: int, exit_i: int) -> bool:
+    """Exit exit_i of mid led where the data says: forget what was remembered of it. True when it was."""
+    where, key = _doors_path(), "%d|%d" % (mid, exit_i)
+    with json.lock_for(where):
+        try:
+            rows = _read_doors(where)
+            if key not in rows:
+                return False
+            del rows[key]
+            json.save(where, rows)
+        except (OSError, ValueError) as err:
+            applog.write("couldn't forget an exit in %s: %s" % (where, err), "WARNING")
+            return False
+    return True
+
+
+def shunned_exits(p: Mapping[str, Any]) -> set[Hashable]:
+    """The exits a profile's plans keep away from (remember_exits), as a plan's avoid takes them."""
+    if not p.get("remember_exits", False):
+        return set()
+    return {("exit", mid, exit_i) for mid, exit_i in wrong_doors()}
+
+
+def goes_through(legs: Sequence[Leg], doors: Collection[Hashable]) -> bool:
+    """A leg of a plan takes one of these exits (("exit", map, exit index))."""
+    return any(leg.get("do") == "exit" and ("exit", leg.get("map"), leg.get("exit")) in doors for leg in legs)
+
+
+def _no_way_but_leaving(legs: Sequence[Leg]) -> bool:
+    """A plan that is only way_out's: leave the dungeon, or walk out of the gang base, with no way planned."""
+    return bool(legs) and (legs[0].get("do") == "leave"
+                           or (legs[0].get("do") == "exit" and legs[0].get("dest") is None))
+
+
 def _static_graph() -> Graph:
     """Edges that don't depend on where we start: node -> [(cost, node, leg)]."""
     global _static, _static_for
@@ -788,6 +908,7 @@ AIRSHIPS_BOX = N_("Use &airships (they may cost Arnebia)")
 # it when it keeps the hearthstone back, so the two always say the same.
 STONES_BOX = N_("Use &teleport stones and the hearthstone from the bag in routes and when stuck")
 SKILLS_BOX = N_("Use the class's teleport &skill (Mage, Elf)")
+REMEMBER_EXITS_BOX = N_("&Remember exits that took me elsewhere")
 
 
 def stones_allowed(p: Mapping[str, Any] | None) -> bool:
@@ -987,6 +1108,15 @@ def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[fl
     with_cost: the plan comes as (legs, cost), (None, None) when there is no way (the town trips
     choose the nearest NPC by it); cast_from: as plan's (a teleport skill not cast from here)."""
     ask = cast("Callable[..., Any]", plan)
+    shut = shunned_exits(p) - set(avoid)
+    if shut:      # the exits remembered as leading elsewhere are left out - unless that leaves no way
+        again = cast("Callable[..., Any]", plan_for_profile)
+        around: Any = again(p, here_map, here_cell, goal_map, goal_cell, avoid=set(avoid) | shut,
+                            too_high=too_high, bag=bag, arnebia=arnebia, spells=spells, vip=vip, level=level,
+                            with_cost=with_cost, cast_from=cast_from)
+        legs: Any = around[0] if with_cost else around
+        if legs is not None and not _no_way_but_leaving(legs):
+            return cast("Plan | CostedPlan", around)
     walked = walking_first(p, here_map, here_cell, goal_map, goal_cell, avoid=avoid, with_cost=with_cost)
     if walked is not None:
         return cast("Plan | CostedPlan", walked)

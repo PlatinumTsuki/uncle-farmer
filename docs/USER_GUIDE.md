@@ -564,6 +564,8 @@ The bot only plans to use a transport or airship when it can actually take it. T
 
 **Leaving a cable car.** Once aboard, the bot walks up to the cabin's door on the side the car is going, and steps out as soon as the game plays the car's arrival sound, about 12 seconds after boarding ("the cable car has arrived - out through its door"). Left alone, the game puts a player out about 10 seconds later. With an older game agent that can't hear sounds, the bot tries the door once, 15 seconds after boarding; a door that still refuses, or a walk that fails, leaves it to the game as before. Airships have no door: the bot waits for the flight to land.
 
+**Exits that take you elsewhere.** An exit that leads to another map than planned twice in one trip is left out for the rest of that trip. With **Remember exits that took me elsewhere** (Advanced, Travel) ticked, off by default, it is also written down (`profiles/_learned_doors.json`) and left out of later trips for 14 days, and the bot writes a line to report in the log. When there is no other way, the exit is taken all the same and the bot says so. It is forgotten as soon as it leads where it should again. The other way may be longer, or cost a fare or a teleport stone, when your settings allow those.
+
 **Teleport skills.** A Mage's *Teleportation* takes the character to a city square, and an Elf's *Elven Teleportation* to the high-level lands such as Soul Burial Village or mist gods Ruins. When the character has one of these skills, the bot uses it whenever it makes the journey shorter. It costs only mana, never an item. You can switch it off in the profile: **Travel**, **Use the class's teleport skill (Mage, Elf)**.
 
 When it teleports, the bot:

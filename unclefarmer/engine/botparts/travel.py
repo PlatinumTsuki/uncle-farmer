@@ -553,6 +553,10 @@ class TravelMixin(Parts):
             self.log(_("{map}: the exit to {dest} brought me round in a loop - planning without it",
                        map=atlas.label(leg["map"]), dest=atlas.label(leg["dest"])))
             return
+        if self.p.get("remember_exits", False) and door[1:] in travel.wrong_doors():
+            # (a plan takes a remembered exit only when there is no way without it)
+            self.log(_("{map}: no other way - taking the exit to {dest} again, though it led elsewhere before",
+                       map=atlas.label(leg["map"]), dest=atlas.label(leg["dest"])), speak=True)
         homed = poisonmap.walks_homed(self)
         moved = self._moved_otherwise()
         with poisonmap.planned(self, leg):
@@ -561,6 +565,9 @@ class TravelMixin(Parts):
             return          # (the beast lost on the way: the stone took us home - no crossing to note)
         if leg.get("dest") is not None and self.map_id() == leg["dest"]:
             failed[door] = 1          # crossed (a try that didn't cross is no loop)
+            if travel.forget_door(door[1], door[2]):
+                self.log(_("{map}: the exit to {dest} leads there again - forgotten",
+                           map=atlas.label(leg["map"]), dest=atlas.label(leg["dest"])))
             at = self.me()
             cell = (at.get("x", 0), at.get("y", 0))
             row = travel.arrival_row(leg["map"], leg["exit"], cell)
@@ -614,6 +621,10 @@ class TravelMixin(Parts):
         self.log(_("{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead, a second "
                    "time - planning without that exit", map=atlas.label(at), dest=atlas.label(to), x=x, y=y,
                    got=atlas.label(got)), speak=True)
+        row = travel.remember_door(at, door[2], got) if self.p.get("remember_exits", False) else ""
+        if row:
+            self.log(_("remembering that exit for {n} days, so later trips go another way - please report it: {row}",
+                       n=int(travel.DOOR_KEPT // 86400), row=row))
 
     def wait_ride(self, here: int) -> int:
         """Ride it out: on a map the game carries us off by itself (atlas.is_ride), wait for the

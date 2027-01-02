@@ -162,6 +162,9 @@ def trip(p: Mapping[str, Any], here_map: int, me: Mapping[str, Any], goal_map: i
         other, other_weighed = way(shut)
         if other is not None and not into_poison(other):     # (no way round: it stops at the door, saying why)
             out, legs, weighed = shut, other, other_weighed
+    shut = travel.shunned_exits(p)     # (the plan left them out, unless it had to take one: plan_for_profile)
+    if shut and legs and not travel.goes_through(legs, shut):
+        out = out | shut
     walked = legs is not None and travel.walking_first(p, here_map, here, goal_map, goal_cell, avoid=out) is not None
     return Trip(legs, "walked" if walked else "planned", weighed)
 

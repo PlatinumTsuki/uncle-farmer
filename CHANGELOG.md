@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Remember exits that lead elsewhere** (untested in game)
+
+- A new box in **Advanced, Travel**, off by default: **Remember exits that took me elsewhere**. An exit that twice in a trip led to another map is written down and left out of later trips for 14 days, unless there is no other way; it is forgotten as soon as it works again.
+
 **A script can restart its game** (untested in game)
 
 - A new command, `restart_game`: the game closes, is opened again and logged in to, and the script starts over from its first line; 3 times a game day for a character at most (`max=` 1 to 5). It is refused, with the reason, in a dungeon, under attack, in `on_stop`, a Before or After farming step, a chain or a transfer.
