@@ -15,6 +15,10 @@
 - **Blizzard** is cast on targets up to 16 steps away, not 10.
 - A channel that a talent makes faster no longer makes the bot press too early, and no other skill is pressed while Ice Arrow is channelled, unless a blow has broken it.
 
+**The field log records presses that came to nothing**
+
+- The field log now has a line when a skill pressed was not cast (cut by a hit, refused, target lost, page not turned), and for each dispel and free cast whether it went, to find out from a log what went wrong.
+
 **A dispel that never goes out is said** (untested in game)
 
 - The bot took a dispel that never went out (a wrong key, not enough MP) for a debuff that dispels can't remove, and left it. It now learns that only from a dispel the game reports cast; after three that never went, it says so once and leaves the dispel for five minutes.

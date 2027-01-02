@@ -12,6 +12,7 @@ from test_fighting import Bot as FightBot
 from test_fighting import Link, monster
 from test_fighting import profile as fight_profile
 
+from unclefarmer import applog
 from unclefarmer.engine import combat
 from unclefarmer.engine.botparts import fighting
 
@@ -183,7 +184,7 @@ def burst_of(clock: Clock, g: SoundGame, b: HurtBot, sb: combat.SkillBook, name:
     "dodge" (a swing, no HP lost), a "shielded" hit (a swing our shield takes) or a "player"'s (HP lost,
     no swing). The report comes as the channel ends. The times of the presses, the fight, its answer."""
     skill = sb.skill(name) or {}
-    wolf = monster(-5, x=110.0, hp=900)
+    wolf = monster(-5, x=102.0, hp=900)                  # (within reach)
     sent = clock.now
     presses: list[float] = []
     happened: set[str] = set()
@@ -323,3 +324,62 @@ def test_a_freed_channel_is_no_channel_to_wait_for(clock: Clock) -> None:
     sb.fire.available_to_channel_without_penalty = True
     sb.pressed(sb.skill("Pyroblast") or {}, clock.now)
     assert not sb.channel_left(clock.now)
+
+
+# ---------------------------------------------------------------- the field log's "press" lines
+@pytest.fixture
+def presses(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """The field log's lines of kind "press", as written."""
+    lines: list[dict[str, Any]] = []
+
+    def field(record: dict[str, object]) -> None:
+        if record.get("kind") == "press":
+            lines.append(dict(record))
+
+    monkeypatch.setattr(applog, "field", field)
+    return lines
+
+
+def why(lines: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    return [(r["skill"], r["why"]) for r in lines]
+
+
+def test_a_burst_that_casts_says_nothing(clock: Clock, presses: list[dict[str, Any]]) -> None:
+    g, b, sb = channel_book(clock, ELF_KEYS)
+    burst_of(clock, g, b, sb, "Sear")
+    assert not presses
+
+
+def test_a_burst_a_blow_broke_is_one_line(clock: Clock, presses: list[dict[str, Any]]) -> None:
+    g, b, sb = channel_book(clock, ELF_KEYS)
+    burst_of(clock, g, b, sb, "Sear", "hit")
+    assert why(presses) == [("Sear", "cut")]
+
+
+def test_a_burst_the_game_refused_is_one_line(clock: Clock, presses: list[dict[str, Any]]) -> None:
+    g, b, sb = channel_book(clock, ELF_KEYS)
+    burst_of(clock, g, b, sb, "Fireball", report=False)
+    assert why(presses) == [("Fireball", "refused")]
+
+
+def test_a_monster_dead_mid_burst_is_a_lost_target(clock: Clock, presses: list[dict[str, Any]]) -> None:
+    g, b, sb = channel_book(clock, ELF_KEYS)
+    sb.downed[-5] = clock.now + 10.0                    # (reported dead as the burst goes)
+    burst_of(clock, g, b, sb, "Fireball", report=False)
+    assert why(presses) == [("Fireball", "target")]
+
+
+def test_a_page_that_would_not_turn_is_noted_not_too_often(clock: Clock, presses: list[dict[str, Any]]) -> None:
+    _g, _b, sb = channel_book(clock, ELF_KEYS)
+    sb.note_page("Sear")
+    sb.note_page("Sear")
+    assert why(presses) == [("Sear", "page")]
+    clock.advance(combat.PAGE_NOTE)
+    sb.note_page("Sear")
+    assert len(presses) == 2
+
+
+def test_a_free_cast_says_whether_it_went(clock: Clock, presses: list[dict[str, Any]]) -> None:
+    g, b, sb = channel_book(clock, ["Fireball", "Scorch"])
+    burst_of(clock, g, b, sb, "Scorch", report=False)
+    assert [(r["skill"], r["why"], r["went"]) for r in presses] == [("Scorch", "free", False)]

@@ -134,6 +134,7 @@ class FightingMixin(Parts):
     burst_target: tuple[int, float] | None = None   # the fight's monster while a burst presses at it
     burst_skill: str | None = None                  # ... and the skill it presses
     burst_check: Callable[[], bool] | None = None   # recheck the aim before retrying an unconfirmed press
+    burst_pressed: bool = True                      # the last burst sent a press (its page could turn)
     _speech: str
     select_refused: str = ""   # agent 41's reason the last `select` was refused ("" when it wasn't)
     _attackers: set[int]
@@ -933,12 +934,14 @@ class FightingMixin(Parts):
         if until is not None:
             longest = max(longest, until - start + combat.BURST_MAX)     # (never over before its last press)
         n = 0
+        self.burst_pressed = False
         while self.clock.time() - start < longest:
             if n and self.burst_check is not None and not self.burst_check():
                 return False
             last = until is not None and self.clock.time() >= until
             slotted = self.press_slot(key)
             plain = None if slotted else keyboard_key(self, key)    # (None: its page wouldn't turn up)
+            self.burst_pressed = self.burst_pressed or slotted or plain is not None
             if plain is not None:
                 r = self._game.send("key %s 30" % plain)
                 if not r.startswith("tapped"):
@@ -1782,6 +1785,7 @@ class FightingMixin(Parts):
             self.burst_target = None
             self.burst_skill = None
             self.burst_check = None
+        self._note_burst(f, sb, picked[1], skill, aimed, cast)
         if cast:
             f.refused_run = 0
             return False
@@ -1807,6 +1811,23 @@ class FightingMixin(Parts):
             self.log(_("the game won't let us hit {name} from here - next one", name=f.mob["name"]))
             return True
         return False
+
+    def _note_burst(self, f: "_Fight", sb: combat.SkillBook, name: str, skill: combat.Skill, aimed: combat.Skill,
+                    cast: bool) -> None:
+        """The field log's "press" line for a burst (SkillBook.note_press): one that cast nothing, with
+        why (a blow broke it, its page wouldn't turn, the target gone or out of reach, else refused), and
+        a free cast's, gone or not. A dispel's comes from the debuffs it leaves (_judge_dispel), and a
+        press taken as cast can't be told."""
+        if skill.get("role") == "dispel" or _trusted_until(sb, name) is not None:
+            return
+        if skill.get("no_gcd"):
+            _note(sb, name, "free", went=cast)
+        elif not cast:
+            _note(sb, name, "cut" if _broken(sb, aimed, self.clock.time())
+                  else "page" if not self.burst_pressed
+                  else "target" if (f.press_block is not None or self.downed(f.mid, f.start)
+                                    or f.dist > f.rng + 0.5)
+                  else "refused")
 
 
 class _Fight:
@@ -2180,6 +2201,7 @@ class _OnTheWay:
                 f.refused_run = 0
                 return
             self.trying = None
+            _note(sb, name, "refused")
             sb.refuse(name, now)
             f.refused_run += skill.get("role") not in combat.CALM_ROLES
         elif now - self.pressed_at >= self.PRESS_AGAIN:
@@ -2216,6 +2238,13 @@ def _trusted_until(sb: object, name: str) -> float | None:
     for any other, and with a test's stand-in book."""
     ask: Callable[[str], float | None] | None = getattr(sb, "press_until", None)
     return None if ask is None else ask(name)
+
+
+def _note(sb: object, name: str, why: str, **extra: object) -> None:
+    """SkillBook.note_press; nothing with a test's stand-in book."""
+    say: Callable[..., None] | None = getattr(sb, "note_press", None)
+    if say is not None:
+        say(name, why, **extra)
 
 
 def _broken(sb: object, skill: combat.Skill, now: float) -> bool:

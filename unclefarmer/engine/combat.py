@@ -123,6 +123,7 @@ SOUND_GIVE_UP = SOUND_WINDOW + 2.0   # no look for a press's sound after this (o
 HEARD_WAIT = 0.4         # seconds waited after a silent press on a walk before its sound is read (it comes ~0.17 s after)
 DISPEL_MISSES = 3        # dispels in a row that never went before it is said, and the dispel left...
 DISPEL_QUIET = 300.0     # ... this long
+PAGE_NOTE = 10.0         # a skill whose page won't turn is noted in the field log at most this often
 # How far inside its base attack's range a class fights: at the very edge a monster stepping back
 # makes the cast "out of range". It was 2 tiles (a Hunter shot from 18 of its 20) and the player
 # wants the class's own distance: half a tile is that, without the edge.
@@ -1404,6 +1405,22 @@ class SkillBook:
                     found[s["name"]] = dict(s, page=pg)
         return list(found.values())
 
+    # ---------------------------------------------------------------- presses that came to nothing
+    def note_press(self, name: str, why: str, **extra: object) -> None:
+        """A "press" line in the field log: a skill pressed that the game never cast (why: cut by a blow,
+        refused, the target lost, its page not turned), or a dispel's or free cast's outcome (went)."""
+        applog.field({"kind": "press", "who": getattr(self.b, "character", None),
+                      "ms": int(clock_for(self.b).time() * 1000), "skill": name, "why": why, **extra})
+
+    def note_page(self, name: str) -> None:
+        """A skill left unpressed as its page wouldn't turn: once every PAGE_NOTE seconds, as every look
+        of a fight asks again."""
+        noted: dict[str, float] = self.__dict__.setdefault("page_noted", {})
+        now = clock_for(self.b).time()
+        if now - noted.get(name, -math.inf) >= PAGE_NOTE:
+            noted[name] = now
+            self.note_press(name, "page")
+
     def _note_reported(self, name: str) -> None:
         """The game does say this cast of a skill it was thought it might not (classplay unheard): from
         now on a press of it waits for its report, as any other."""
@@ -1791,6 +1808,7 @@ class SkillBook:
         repeated: the caller presses it again until the game casts it (pressed)."""
         ready = (self.page() == x["page"] or self.flip_to(x["page"])) if by_keys else self.bring(x["page"])
         if not ready:
+            self.note_page(x["name"])
             return None
         self.pressed(x, now, repeated=repeated)
         return x.get("still") or x["key"], x["name"]
@@ -1833,8 +1851,11 @@ class SkillBook:
         pressed_at, before = self.dispel_try or (now, n)
         self.dispel_try = None
         name: str = self.__dict__.get("dispel_name") or ""
-        went = (not self._can_tell_a_cast(name) or self.used.get(name, -math.inf) >= pressed_at - SOUND_EARLY)
+        told = bool(name) and self._can_tell_a_cast(name)
+        went = not told or self.used.get(name, -math.inf) >= pressed_at - SOUND_EARLY
         stayed = n >= before and n > 0
+        if name:       # (went None: a dispel nothing reports, judged by the debuffs alone)
+            self.note_press(name, "dispel", went=went if told else None, debuffs=(before, n))
         if went:
             self.dispel_misses = 0
             if stayed:
@@ -2700,6 +2721,7 @@ class SkillBook:
             # can't reach it: the best of the same kind on this page, else nothing special
             same = [s for s in skills if s["page"] == up and s.get("role") == choice.get("role") and in_range(s)]
             if not same:
+                self.note_page(choice["name"])
                 return None
             # the hardest hitter of that kind there, not simply the first one on the page
             weight: Callable[[Skill], float] = self.combos.weight if self.combos else (lambda s: 1.0)
