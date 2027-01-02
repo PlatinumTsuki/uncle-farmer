@@ -5,6 +5,7 @@ someone else's, and why a chest didn't open is not said aloud again at every new
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -24,6 +25,7 @@ class Racer(Bot):
     snap."""
 
     trouble_heard: set[str] | None = None
+    talk_tend: Callable[[], bool] | None = None
 
     def __init__(self, entities: list[dict[str, Any]] | None = None, p: dict[str, Any] | None = None,
                  stays: int = 99) -> None:

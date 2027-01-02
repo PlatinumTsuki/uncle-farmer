@@ -46,6 +46,9 @@ class DialogsMixin(Parts):
     talk_problem: str | None
     modes_done: bool
     trouble_heard: set[str] | None = None     # what say_trouble said aloud, while a caller keeps it (chests.py)
+    # set by a caller that may talk while something hits us (chests.py): run before each ask and while the
+    # menu is waited for (False: give up), and under attack the menu is asked once
+    talk_tend: Callable[[], bool] | None = None
 
     @property
     def _game(self) -> GameLink:
@@ -161,7 +164,10 @@ class DialogsMixin(Parts):
                     nth -= 1
         return None
 
-    def wait_dialog(self, seconds: float = 3.0, want_open: bool = True) -> dict[str, Any] | None:
+    def wait_dialog(self, seconds: float = 3.0, want_open: bool = True,
+                    tend: Callable[[], bool] | None = None) -> dict[str, Any] | None:
+        """The open menu (want_open False: the screen with no window), or None after `seconds`, or once
+        `tend`, run while no window is up, says to give up."""
         end = self.clock.time() + seconds
         while self.clock.time() < end:
             d = self.dialog()
@@ -169,6 +175,8 @@ class DialogsMixin(Parts):
                 return d
             if not want_open and d["open"] == 0:
                 return d
+            if tend is not None and not d["open"] and not tend():
+                break
             self.sleep(0.15)
         return None
 
@@ -569,7 +577,10 @@ class DialogsMixin(Parts):
         self.modes_done = False
         if not self.set_target_mode(3):
             self.say_trouble(_("couldn't switch the target key to NPCs"))
+        tend = self.talk_tend
         for attempt in range(3):
+            if tend is not None and not tend():
+                break
             npc = self.find_npc(name, at, self.NPC_SPOT if at else None) or npc
             self.__dict__["_talked_to"] = npc          # for the blind test: whom a "no answer" is about
             # the last try with the game's own target keys: whatever selecting by id leaves out,
@@ -577,10 +588,15 @@ class DialogsMixin(Parts):
             if not self.select_target(npc, by_keys=attempt == 2):
                 continue
             self.key(self.p.get("enter_key", "enter"))
-            d = self.wait_dialog(3.0)
+            d = self.wait_dialog(3.0) if tend is None else self.wait_dialog(3.0, tend=tend)
             if d:
                 npccheck.note(as_bot(self), npc, name, at, d)
                 return npc, d
+            if tend is not None and self.attackers():
+                break                     # something hitting us: asked once, the fight comes first
+        if tend is not None and not tend():
+            self.talk_problem = "gave up"          # (the caller's reason: nothing to say of the NPC)
+            return None
         self.talk_problem = "no answer"
         self.say_trouble(_("{npc} didn't answer", npc=name))
         return None

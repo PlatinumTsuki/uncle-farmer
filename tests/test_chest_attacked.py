@@ -22,11 +22,16 @@ class Hurt(Racer):
                          {"chest_under_attack": True, **(p or {})}, stays)
         self.hp = 100
         self.hitting = {-1}
+        self.looked_after = 0
 
     def snap(self) -> dict[str, Any]:
         s = super().snap()
         s["self"] = dict(s["self"], hp=self.hp, maxhp=100)
         return s
+
+    def look_after(self, me: dict[str, Any] | None = None) -> dict[str, Any]:
+        self.looked_after += 1
+        return self.snap()["self"]
 
 
 def test_unticked_the_fight_comes_first() -> None:
@@ -146,3 +151,42 @@ def test_a_new_chest_under_the_same_id_is_not_held_to_the_old_try() -> None:
     b.chests.forget(cid=-129)
     assert b.chests.dared == set()
     assert go(b)
+
+
+def test_the_wait_for_the_menu_looks_after_us_and_ends_under_the_mark() -> None:
+    b = Hurt()
+    b.answers = False
+    kept: list[bool] = []
+
+    def waiting(bot: Racer) -> None:
+        assert isinstance(bot, Hurt) and bot.talk_tend is not None
+        kept.append(bot.talk_tend())                   # HP to spare: potions and heals, go on
+        bot.hp = 30
+        kept.append(bot.talk_tend())
+    b.on_talk = [waiting]
+    assert go(b)
+    assert kept == [True, False] and b.looked_after == 2
+    assert b.talk_tend is None
+    assert b.chests.unanswered == {} and b.chests.skip == {}      # no failure of the chest's
+
+
+def test_unticked_no_talk_is_looked_after() -> None:
+    b = Hurt(p={"chest_under_attack": False}, stays=99)
+    b.hitting = set()
+    tends: list[object] = []
+    b.on_talk = [lambda bot: tends.append(bot.talk_tend)]
+    assert go(b)
+    assert tends == [None] and b.looked_after == 0
+
+
+def test_potions_and_heals_go_on_while_the_chosen_chest_is_waited_for() -> None:
+    b = Hurt(stays=99)
+    assert go(b)
+    assert len(b.ways) == 1 and b.looked_after > 3
+
+
+def test_with_nothing_hitting_us_the_wait_asks_for_no_potion() -> None:
+    b = Hurt(stays=99)
+    b.hitting = set()
+    assert go(b)
+    assert b.looked_after == 0

@@ -8,7 +8,7 @@
 
 **A chest next to you, even when attacked** (untested in game)
 
-- A new box, **Open a chest next to me even when attacked** (Advanced settings, Fighting; off by default), with the HP percent it needs (70): a chest within 4 steps is opened while monsters hit you, with no boss near, once; then the fight. HP falling under the mark on the way drops it.
+- A new box, **Open a chest next to me even when attacked** (Advanced settings, Fighting; off by default), with the HP percent it needs (70): a chest within 4 steps is opened while monsters hit you, with no boss near, once; then the fight. HP falling under the mark on the way drops it. Potions and heals go on while the chest is waited for, and under attack its menu is asked once.
 
 **Your highest pet with none ticked** (untested in game)
 

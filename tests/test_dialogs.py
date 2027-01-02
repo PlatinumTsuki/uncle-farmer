@@ -723,6 +723,51 @@ def test_talk_when_the_npc_never_answers() -> None:
     assert b.by_keys == [False, False, True]     # the last try with the game's own target keys
 
 
+class HitNpcBot(FakeNpcBot):
+    """Something casts at us while we talk (a chest under attack); no menu comes."""
+
+    def __init__(self, hit: bool = True) -> None:
+        super().__init__()
+        self.hit = hit
+        self.approach_result = {"name": "Guard", "x": 2.0, "y": 0.0}
+
+    def attackers(self) -> set[int]:
+        return {-1} if self.hit else set()
+
+
+def test_talking_under_attack_asks_once_and_tends_us_while_it_waits() -> None:
+    b = HitNpcBot()
+    tended: list[float] = []
+
+    def tend() -> bool:
+        tended.append(b.clock.time())
+        return True
+
+    b.talk_tend = tend
+    assert DialogsMixin.talk(b, "Guard") is False
+    assert len(b.selects) == 1 and b.talk_problem == "no answer"
+    assert len(tended) > 10 and tended[-1] - tended[0] > 2.5          # all through the wait
+
+
+def test_a_tended_talk_with_nothing_hitting_asks_as_ever() -> None:
+    b = HitNpcBot(hit=False)
+    b.talk_tend = lambda: True
+    assert DialogsMixin.talk(b, "Guard") is False
+    assert len(b.selects) == 3
+
+
+@pytest.mark.parametrize("calls", [0, 3])
+def test_a_talk_given_up_while_tended_says_nothing_of_the_npc(calls: int) -> None:
+    b = HitNpcBot()
+    left = iter([True] * calls)
+    b.talk_tend = lambda: next(left, False)
+    start = b.clock.time()
+    assert DialogsMixin.talk(b, "Guard") is False
+    assert b.talk_problem == "gave up" and len(b.selects) == min(1, calls)
+    assert b.clock.time() - start < 1.0
+    assert not any("didn't answer" in line for line in b.logs)
+
+
 def test_why_talk_or_choose_failed_is_said_once_while_a_caller_keeps_what_was_heard() -> None:
     spoken: list[str] = []
 

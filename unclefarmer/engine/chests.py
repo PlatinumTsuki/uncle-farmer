@@ -51,7 +51,8 @@ leave the zone comes first: none is started then, and one under way stops, to be
 Something hitting us comes first, unless the player asks otherwise (profile chest_under_attack, off):
 then a chest next to us (NEAR) is still opened while our HP is at chest_attack_hp or above, with no
 boss near it, once per chest - after that the fight comes first. HP that falls under the mark on the
-way drops it.
+way drops it. Potions and heals go on while the chest's menu is waited for, and under attack it is
+asked once.
 """
 
 from __future__ import annotations
@@ -424,6 +425,31 @@ def _said_once(bot: Bot, heard: set[str]) -> Generator[None]:
         bot.trouble_heard = None
 
 
+@contextmanager
+def _tended(bot: Bot, cid: int) -> Generator[None]:
+    """With chest_under_attack ticked, what talk() does while it waits for this chest's menu
+    (talk_tend)."""
+    if bot.p.get("chest_under_attack", False):
+        bot.talk_tend = lambda: _tend(bot, cid)
+    try:
+        yield
+    finally:
+        bot.talk_tend = None
+
+
+def _tend(bot: Bot, cid: int) -> bool:
+    """Something hitting us by a chest: potions and heals go on, and False once our HP has fallen
+    under the mark (_too_hurt)."""
+    _look_after_if_hit(bot)
+    return not _too_hurt(bot, cid)
+
+
+def _look_after_if_hit(bot: Bot) -> None:
+    """Potions and heals while a chest keeps us standing under attack (profile chest_under_attack)."""
+    if bot.p.get("chest_under_attack", False) and bot.attackers():
+        bot.look_after()
+
+
 def _gone_on_the_way(bot: Bot, chest: dict[str, Any]) -> bool:
     """Walk back toward a chest out of sight until it shows, or its place is seen empty (True)."""
     cid = chest["id"]
@@ -516,11 +542,11 @@ def _open(bot: Bot, chest: dict[str, Any], mid: Any) -> bool:
     while True:
         if _too_hurt(bot, cid):
             return False                   # the fight first
-        with _said_once(bot, heard):
+        with _said_once(bot, heard), _tended(bot, cid):
             talked = bot.talk(NAME, at=(chest["x"], chest["y"]))
         if not talked:
-            if hazards.errand_over(bot):
-                return False           # cut short to walk out of a zone: no failure of the chest's
+            if hazards.errand_over(bot) or _too_hurt(bot, cid):
+                return False           # cut short (a zone to leave, our HP): no failure of the chest's
             if not _gone(bot, chest):
                 missed = c.unanswered[cid] = c.unanswered.get(cid, 0) + 1
                 # attacked: fight, come back at once - but not for ever, where something is casting
@@ -574,6 +600,7 @@ def _went(bot: Bot, cid: int) -> bool:
     while in_sight(bot.snap(), cid):
         if bot.clock.time() >= end:
             return False
+        _look_after_if_hit(bot)       # (chosen: nothing to give up, but potions and heals go on)
         bot.sleep(0.25)
     return True
 
