@@ -6,6 +6,10 @@
 
 - In **Run, Schedules**, a schedule waiting for its game has a button and a menu entry **Skip this time**: only that time is skipped, and the next ones run as before.
 
+**Several games at the login screen** (untested in game)
+
+- A new box in **Run, Schedules**, off by default: **Several games at the login screen: use Uncle Farmer's own**. A schedule, a run carried on or a waiting script then takes a game Uncle Farmer opened, or opens one, and never one you opened.
+
 **More for scripts** (untested in game)
 
 - A new value, `xp_left`: the experience the next level still needs (-1 when it isn't known or at the top level), e.g. `stop_when xp_left >= 0 and xp_left < 100000`. A script that already uses that name for its own value keeps it.

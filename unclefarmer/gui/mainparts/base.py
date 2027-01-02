@@ -200,6 +200,7 @@ class FrameParts(wx.Frame):
     login_starts: dict[str, LoginStart]      # profile -> the script started by hand, waiting for its game
     opened_games: dict[int, float]          # pid -> when this window opened that game (clock time)
     our_games: set[int]                     # every game this window opened, for as long as it runs
+    hand_games: set[int]                    # of those, the ones the player opened from the menu
     shutdown_wanted: bool
     updating: bool
     preparing_update: bool = False          # the update copier is being started on a worker (updates.py)
@@ -330,7 +331,8 @@ class FrameParts(wx.Frame):
         def start(self, pid: int | None = None, item: Item | None = None, remote: bool = False,
                   profile: str | None = None, schedule_mark: tuple[str, str] | None = None,
                   resume_row: dict[str, Any] | None = None) -> str | None: ...
-        def automatic_login_window(self, profile: str, ours_only: bool = False) -> tuple[int | None, str]: ...
+        def automatic_login_window(self, profile: str, ours_only: bool = False,
+                                   by_hand: bool = False) -> tuple[int | None, str]: ...
         def login_tick(self) -> None: ...
         def cancel_login_starts(self, only: list[str] | None = None) -> bool: ...
         def run_errand(self, text: str, title: str, walk: bool = False, pid: int | None = None,

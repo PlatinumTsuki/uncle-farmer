@@ -105,10 +105,14 @@ class EditingMixin(FrameParts):
                            "right after it starts. Open Settings now?")):
                 self.open_setup()
             return
+        before = set(getattr(self, "our_games", set[int]()))
         problem = self.open_client_for_login()
         if problem:
             error(self, problem)
             return
+        # the player opened it: never picked for a start nobody pressed (runs.own_choice)
+        hand: set[int] = getattr(self, "hand_games", set[int]())
+        self.hand_games = hand | (set(getattr(self, "our_games", set[int]())) - before)
         self.say(_("Opening another game window. Log in, then choose it in the Games list."))
         wx.CallLater(8000, self.refresh_games)
 

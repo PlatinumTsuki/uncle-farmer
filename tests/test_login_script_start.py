@@ -86,6 +86,8 @@ class Frame:
         self.pending_logins: dict[str, float] = {}
         self.login_starts: dict[str, Any] = {}
         self.opened_games: dict[int, float] = {}
+        self.our_games: set[int] = set()
+        self.hand_games: set[int] = set()
         self.s: dict[str, Any] = {}
         self.clock = Clock()
         self.last_line: dict[int, str] = {}
@@ -124,6 +126,7 @@ class Frame:
         self.opened += 1
         pid = 100 + self.opened                # as the window's own: noted as opened, running
         self.opened_games[pid] = self.clock.time()
+        self.our_games.add(pid)
         ALIVE.add(pid)
         return None
 
@@ -815,3 +818,90 @@ def test_f5_on_the_busy_game_of_its_own_character_says_so(boxes: list[str]) -> N
     frame = Frame((1, BOB), runs={1: caves})
     press(frame)
     assert boxes == ["Bob - S1's game is busy with Caves"] and frame.runs == {1: caves} and ASKED == []
+
+
+# ================================================================ several games at the login screen
+def window(frame: Frame, profile: str = BOB) -> tuple[int | None, str]:
+    """A start nobody pressed (a schedule, a run carried on): which game it gets."""
+    return runs_part.RunsMixin.automatic_login_window(frame, profile)  # type: ignore[arg-type]
+
+
+def two_of_the_players(**more: object) -> Frame:
+    frame = Frame((1, None), (2, None))
+    frame.s.update(more)
+    return frame
+
+
+def test_without_the_setting_several_login_screens_are_refused_as_before() -> None:
+    frame = two_of_the_players()
+    assert window(frame)[0] is None and "more than one signed-out game" in window(frame)[1]
+    assert frame.opened == 0
+
+
+def test_with_the_setting_a_game_of_its_own_is_opened_once_and_used() -> None:
+    frame = two_of_the_players(login_own_games=True)
+    assert window(frame) == (None, "opening a game for Bob - S1")
+    assert window(frame) == (None, "waiting for the game opened for Bob - S1 to start")
+    assert frame.opened == 1
+    frame.games.append((101, None, ""))                         # its agent shows at the login screen
+    assert window(frame) == (101, "") and frame.opened == 1
+
+
+def test_with_the_setting_the_first_game_uncle_farmer_opened_is_taken() -> None:
+    frame = two_of_the_players(login_own_games=True)
+    frame.games += [(7, None, ""), (8, None, "")]
+    frame.our_games = {7, 8}
+    assert window(frame) == (7, "") and frame.opened == 0
+
+
+def test_a_game_the_player_opened_from_the_menu_is_never_picked() -> None:
+    frame = two_of_the_players(login_own_games=True)
+    frame.our_games, frame.hand_games = {1}, {1}
+    assert window(frame) == (None, "opening a game for Bob - S1") and frame.opened == 1
+
+
+def test_one_login_screen_is_taken_as_before() -> None:
+    frame = Frame((1, None))
+    frame.s["login_own_games"] = True
+    assert window(frame) == (1, "") and frame.opened == 0
+
+
+def test_when_none_can_be_opened_the_reason_is_given() -> None:
+    frame = two_of_the_players(login_own_games=True)
+    frame.cannot_open = "The agent isn't installed in the game yet."
+    assert window(frame) == (None, "The agent isn't installed in the game yet.")
+    assert frame.pending_logins == {}
+
+
+def test_a_start_by_hand_never_opens_a_game_beside_several() -> None:
+    frame = two_of_the_players(login_own_games=True)
+    frame.games = [(1, None, ""), (2, None, "")]
+    frame.selected = None
+    assert runs_part.RunsMixin._game_to_start(frame, BOB)[0] is None  # type: ignore[arg-type]
+    assert frame.opened == 0
+
+
+def test_a_waiting_script_gets_a_game_of_its_own_among_several() -> None:
+    frame = Frame((1, HERO))                                    # Bob's game is opened for the script
+    frame.s["login_own_games"] = True
+    press(frame)
+    assert frame.opened == 1
+    frame.games += [(5, None, ""), (6, None, "")]               # two of the player's at the login screen
+    tick(frame)
+    assert started(frame) == [] and BOB in frame.login_starts      # ours is still starting
+    frame.games.append((101, None, ""))
+    frame.opened_games.pop(101)
+    tick(frame)
+    assert started(frame) == [(101, "night", BOB)]
+
+
+def test_a_game_opened_from_the_menu_is_noted_as_the_players(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.gui.mainparts import editing
+    frame = Frame((1, None))
+    frame.our_games = {5}                                       # one opened for a login earlier
+    monkeypatch.setattr(editing.gameinstall, "is_game_folder", lambda _folder: True)
+    monkeypatch.setattr(editing.gameinstall, "status", lambda _folder: "installed")
+    monkeypatch.setattr(editing.wx, "CallLater", lambda *_a: None)
+    frame.remember_game_folder = lambda: "game"  # type: ignore[attr-defined]
+    editing.EditingMixin.open_client(frame)  # type: ignore[arg-type]
+    assert frame.our_games == {5, 101} and frame.hand_games == {101}

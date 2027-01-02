@@ -16,6 +16,7 @@ from ...errors import carry_on
 from ...engine import plan as plans, triggers
 from ...engine.runner import Run
 from ...i18n import _
+from ..common import save_file
 from ..schedules import SchedulesDialog
 from .base import FrameParts, profile_of
 from .runs import chain_owns, login_wait, owner_note
@@ -165,6 +166,11 @@ class SchedulingMixin(FrameParts):
     def open_schedules(self) -> None:
         names = sorted({profile for profile, _email in settings.automatic_login_profiles()} |
                        {g[1] for g in self.games if g[1]} | set(stats.characters()), key=settings.profile_display)
+        def keep_own_games(on: bool) -> None:
+            self.s["login_own_games"] = on
+            save_file(self, settings.save_app, self.s)
+
         with SchedulesDialog(self, self.scheduler, self.scheduled_items(), self.item_label, names, self.now,
-                             said=self.say) as d:
+                             said=self.say, own_games=bool(self.s.get("login_own_games")),
+                             keep_own_games=keep_own_games) as d:
             d.ShowModal()

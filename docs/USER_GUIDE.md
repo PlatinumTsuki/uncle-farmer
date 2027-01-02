@@ -2759,6 +2759,8 @@ If the character's game is already busy with another run, or its game window isn
 
 It also waits when another character of the same account is on the same server in one of your games: the game lets an account in only once on each server, so logging the scheduled character in would put the other one out. Uncle Farmer says who is using the account.
 
+With two or more games at the login screen, Uncle Farmer doesn't pick one: it waits, and says to close the extras. Tick **Several games at the login screen: use Uncle Farmer's own** in **Run → Schedules** (off by default) and a start nobody pressed (a schedule, a run carried on, a script waiting for its game) takes a game Uncle Farmer opened for a login, or opens one. A game you opened yourself, also with **Open another game window**, is never taken that way, since you may be typing in it. With a single game at the login screen nothing changes.
+
 If the game is still unavailable after that time, the scheduled run is skipped. The History records the reason.
 
 A scheduled task will never stop an existing run just to make room for itself.

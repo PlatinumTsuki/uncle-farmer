@@ -35,6 +35,9 @@ APP_DEFAULTS: dict[str, Any] = {
     "daily_stop_at": "",      # "HH:MM" on this computer's clock; empty = the drop reset (00:00 GMT) - 10 min
     "after_stop": "nothing",  # when farming stops by itself (never after Stop): nothing | close_game | shutdown
     "restart_lost_games": True,  # a game lost mid-run (closed, frozen) is opened again and the run carries on
+    # several games at the login screen: a start nobody pressed (a schedule, a run carried on, a script waiting
+    # for its game) takes one Uncle Farmer opened, or opens one; never one the player opened
+    "login_own_games": False,
     "keep_awake": True,       # Windows doesn't sleep while the bot works or a schedule waits (the screen may turn off)
     "pause_reminder": False,  # a sound and a line every pause_reminder_minutes while a run stays paused
     "pause_reminder_minutes": 5,
@@ -382,6 +385,7 @@ class AppSettings(BaseModel):
     daily_stop_at: str = APP_DEFAULTS["daily_stop_at"]
     after_stop: str = APP_DEFAULTS["after_stop"]
     restart_lost_games: bool = APP_DEFAULTS["restart_lost_games"]
+    login_own_games: bool = APP_DEFAULTS["login_own_games"]
     keep_awake: bool = APP_DEFAULTS["keep_awake"]
     pause_reminder: bool = APP_DEFAULTS["pause_reminder"]
     pause_reminder_minutes: int = APP_DEFAULTS["pause_reminder_minutes"]

@@ -15,7 +15,7 @@ import wx
 from .. import lostmark, schedule, settings, speech
 from ..engine import lost
 from ..i18n import N_, _
-from .common import (Dialog, Form, MARGIN, ask, buttons, error, first_selected, labeled, ok_cancel,
+from .common import (Dialog, Form, MARGIN, SECTION_GAP, ask, buttons, error, first_selected, labeled, ok_cancel,
                      opens, page, pick, select_row, show_text, tabs)
 from .listgestures import Act, ListGestures
 
@@ -171,7 +171,8 @@ class EditScheduleDialog(Dialog):
 class SchedulesDialog(Dialog):
     def __init__(self, parent: wx.Window, scheduler: schedule.Scheduler, items: Sequence[Item],
                  label: Callable[[Item], str], characters: Sequence[str], now: Now,
-                 said: Callable[[str], object] | None = None) -> None:
+                 said: Callable[[str], object] | None = None, own_games: bool = False,
+                 keep_own_games: Callable[[bool], object] | None = None) -> None:
         super().__init__(parent, title=_("Schedules"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.said = said or speech.speak
         self.scheduler, self.items, self.label, self.characters, self.now = scheduler, list(items), label, list(characters), now
@@ -198,6 +199,12 @@ class SchedulesDialog(Dialog):
         self.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (self.sync(), e.Skip()))
         self.add_btn, self.skip_btn = buttons(self, box, (opens(_("&Add")), lambda e: self.add()),
                                               (_("S&kip this time"), lambda e: self.skip()))
+        # the app's setting (settings.login_own_games), saved as it is ticked, like every change here
+        self.own_games = wx.CheckBox(self, label=_("Several games at the login screen: &use Uncle Farmer's own"))
+        self.own_games.SetValue(own_games)
+        if keep_own_games is not None:
+            self.own_games.Bind(wx.EVT_CHECKBOX, lambda e: keep_own_games(self.own_games.GetValue()))
+        box.Add(self.own_games, 0, wx.TOP, SECTION_GAP)
         note = wx.StaticText(self, label=_(
             "A scheduled plan starts in the game the character is logged in to, as the Start button would. "
             "A time missed while Uncle Farmer was closed doesn't run later; a game busy with another run "

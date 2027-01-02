@@ -134,6 +134,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.login_starts = {}   # profile -> LoginStart: a script started by hand, its game being opened
         self.opened_games = {}   # pid -> when this window opened that game
         self.our_games: set[int] = set()   # every game this window opened (a lost run carries on only in one)
+        self.hand_games: set[int] = set()  # of those, the ones the player opened from the menu
         self.updating = False
         self.preparing_update = False   # the update copier is being started on a worker (updates.py)
         self.close_reason = ""   # why the window closes, when it isn't the player (teardown.log)

@@ -197,6 +197,17 @@ def signed_out_games(frame: FrameParts, profile: str, waits: dict[int, str], our
             and (not ours_only or g[0] in ours) and not chain_owns(frame, g[0], profile)]
 
 
+def own_choice(frame: Any, signed_out: list[int]) -> list[int]:
+    """With several games at the login screen and the setting on (Run, Schedules), a start nobody pressed
+    takes one Uncle Farmer opened for itself, never one the player opened (they may be typing there):
+    [that one], or [] to open one. Otherwise signed_out as it is."""
+    if len(signed_out) < 2 or not getattr(frame, "s", {}).get("login_own_games"):
+        return signed_out
+    ours: set[int] = getattr(frame, "our_games", set())
+    hand: set[int] = getattr(frame, "hand_games", set())
+    return [pid for pid in signed_out if pid in ours and pid not in hand][:1]
+
+
 def saved_account(profile: str | None) -> str:
     """The saved account this character was last seen on, in lower case; "" when none is known."""
     email = settings.load_profile(profile).get("login_email") if profile else None
@@ -586,12 +597,14 @@ class RunsMixin(FrameParts):
         chain_hook(self, "cancel_shutdown")
         return self.cancel_login_starts(mine)
 
-    def automatic_login_window(self, profile: str, ours_only: bool = False) -> tuple[int | None, str]:
+    def automatic_login_window(self, profile: str, ours_only: bool = False,
+                               by_hand: bool = False) -> tuple[int | None, str]:
         """Find a window for *profile*, opening exactly one if no usable client exists.
 
         The eventual sign-in remains in :class:`Run`, after the game's agent is reachable.  This
         boundary only owns choosing or opening a client, which lets schedules and scripts follow
-        the identical guarded sequence.
+        the identical guarded sequence. by_hand: the player is pressing a key now (own_choice, among
+        several games, is for the starts nobody pressed).
         """
         self.refresh_games()
         pending = getattr(self, "pending_logins", None)
@@ -609,6 +622,8 @@ class RunsMixin(FrameParts):
         if any(settings.is_profile_of(key, profile) for key in waits.values()):
             return None, _("{name} is logged out for a while and logs back in by itself", name=label)
         signed_out = signed_out_games(self, profile, waits, ours_only)
+        if not by_hand:
+            signed_out = own_choice(self, signed_out)
         if len(signed_out) == 1:
             pending.pop(profile, None)
             return signed_out[0], ""
@@ -647,7 +662,7 @@ class RunsMixin(FrameParts):
                     settings.is_profile_of(name, profile) for name in names.values()):
                 getattr(self, "pending_logins", {}).pop(profile, None)
                 return picked, ""
-        return self.automatic_login_window(profile)
+        return self.automatic_login_window(profile, by_hand=True)
 
     def _may_log_in(self, profile: str, item: Item, picked: int | None) -> bool:
         """Before a script started by hand connects its character: while another character of its account
@@ -795,7 +810,7 @@ class RunsMixin(FrameParts):
         waits = waiting_games(self)
         if any(settings.is_profile_of(key, profile) for key in waits.values()):
             return None, _("{name} is logged out for a while and logs back in by itself", name=label), False
-        signed_out = signed_out_games(self, profile, waits)
+        signed_out = own_choice(self, signed_out_games(self, profile, waits))
         if len(signed_out) == 1:
             getattr(self, "pending_logins", {}).pop(profile, None)
             return signed_out[0], "", False
@@ -842,7 +857,7 @@ class RunsMixin(FrameParts):
             self.refresh_games()
             pid = self.selected_pid()
         if pid is None and profile:
-            return self.automatic_login_window(profile)
+            return self.automatic_login_window(profile, by_hand=True)
         return pid, ""
 
     def _item_for_game(self, pid: int, item: Item | None) -> Item | None:
