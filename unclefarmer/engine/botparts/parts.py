@@ -134,6 +134,12 @@ class Parts:
     pet_out: dict[str, Any] | None
     pet_checked: float
     pet_described: dict[int, float]
+    best_pets: list[str]             # pet_best: the pets by level, highest first (engine/pets)
+    best_ids: list[int]
+    pet_levels: dict[int, int]       # pet id -> the level its description said
+    pet_level_tried: dict[int, float]
+    pet_cursor_on: int | None        # the pet a level read left the panel's cursor on
+    told_pet_level: bool
     pet_said_waiting: bool
     pet_fed_at: float
     pet_potion_at: dict[str, float]

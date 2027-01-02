@@ -113,7 +113,8 @@ class FightingMixin(Parts):
                  "_attackers", "pet_suspects", "zone_held")
     DEATH_NOTES = ("skip", "unselectable", "walk_failed", "zone_held")
     KEPT_NOTES = {"phrases": "quick-phrase slots", "pets_refused": "our pets' ids", "beasts_refused": "our beasts' ids",
-                  "beast_refusals": "our beasts' ids", "pet_described": "our pets' ids", "pet_mp_peak": "our pets' ids"}
+                  "beast_refusals": "our beasts' ids", "pet_described": "our pets' ids", "pet_mp_peak": "our pets' ids",
+                  "pet_levels": "our pets' ids", "pet_level_tried": "our pets' ids"}
     FOLLOW_LEASH = 12.0   # a melee character's follow attack chases a monster this far (straight line)
     FOLLOW_STALL = 2.0    # ... and is given up if it doesn't close in by a tile in this long
     FOLLOW_TRIES = 3      # stalls in a row, never reaching the monster, before we walk up ourselves

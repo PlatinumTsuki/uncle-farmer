@@ -501,6 +501,7 @@ class ProfileDialog(Dialog):
             Act("down", _("Move &down"), lambda: self.move_pet(1)),
         ], size=lambda: len(self.pets))
         f = Form(panel)
+        self.pet_best = f.check(_("With no pet ticked, take out my h&ighest pet"), p.get("pet_best", False))
         self.pet_recall = f.check(_("Put the pet &away when the run ends"), p["pet_recall_at_end"])
         box.Add(f.grid, 0, wx.TOP, 10)
         self.pet_care = pet_care(panel, box, p)
@@ -1030,6 +1031,7 @@ class ProfileDialog(Dialog):
         p["skip_before_on_farm"] = self.skip_before.GetValue()
         self.read_pets()
         p["pets"] = self.pets
+        p["pet_best"] = self.pet_best.GetValue()
         p["pet_recall_at_end"] = self.pet_recall.GetValue()
         farm_talents, usual_talents = self.ticked_talents(self.farm_talent_list), self.ticked_talents(self.usual_talent_list)
         if self.farm_talents.GetValue() and not self.talent_names:

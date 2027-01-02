@@ -19,10 +19,15 @@ What the game showed in testing:
   - Amiability: the points key (T) answers it after the points and fusion power, while a pet is
     out. The game's item text for Pet Rice Roll is "Increase 30% Amiability"; the other pet foods
     and juices heal the pet's HP or MP over a few minutes.
+  - The pet list has no level (game.af has only id, state and name): a pet's level is only in its
+    description ("Kind name, level 63, ..., amiability 72.0, ..."), which is what the profile's
+    pet_best reads, once per pet, to take out the highest one when none is ticked.
 """
 
 from __future__ import annotations
 
+import math
+import re
 from typing import Any, TYPE_CHECKING
 
 from .. import jsonio
@@ -61,6 +66,9 @@ THREAT_HOLD = 6.0       # it stays under attack this long after the last fast fa
 THREAT_NEAR = 3.0       # monsters this close to the pet (tiles) are taken for its attackers
 READING_GAP = 5.0       # readings further apart than this start afresh: the old ones say nothing now
 DESCRIBE_RETRY = 300     # seconds before trying again to read a description that didn't come
+LEVEL_WAIT = 0.5         # seconds the game gets to answer a pet's description once the cursor is on it
+# A pet's description: its name, then its level, then (among the rest) its amiability.
+DESCRIPTION = re.compile(r"^(.*?), level (\d+).*?amiability", re.S)
 
 
 Pet = dict[str, Any]       # a row of the pet list: id, name ("Kind>><< name"), usable_at
@@ -127,16 +135,107 @@ def ours(b: Bot, snap: dict[str, Any]) -> set[int]:
     return found | saved
 
 
+def _ticked(b: Bot) -> list[str]:
+    ticked: list[dict[str, Any]] = b.p.get("pets", [])
+    return [x["name"] for x in ticked if x.get("use")]
+
+
+def by_level(b: Bot) -> bool:
+    """The highest pet is the one to take out: the player asked for it (pet_best), ticked none, and no
+    dungeon run made its own choice."""
+    return getattr(b, "pets_for_run", None) is None and bool(b.p.get("pet_best", False)) and not _ticked(b)
+
+
 def chosen(b: Bot) -> list[str]:
     """The pets the player ticked, in their order (profile "pets": [{"name", "use"}]); with none
-    ticked, the one a dungeon run took on for itself (adopt). A dungeon run's own choice in Tools,
-    Dungeons (b.pets_for_run: one pet, or [] for none) goes before both."""
+    ticked, the highest ones (pet_best, rank_by_level), else the one a dungeon run took on for itself
+    (adopt). A dungeon run's own choice in Tools, Dungeons (b.pets_for_run: one pet, or [] for none)
+    goes before all of them."""
     only: list[str] | None = getattr(b, "pets_for_run", None)
     if only is not None:
         return list(only)
-    ticked: list[dict[str, Any]] = b.p.get("pets", [])
+    best: list[str] = (getattr(b, "best_pets", None) or []) if by_level(b) else []
     run_pets: list[str] = getattr(b, "run_pets", None) or []
-    return [x["name"] for x in ticked if x.get("use")] or list(run_pets)
+    return _ticked(b) or list(best or run_pets)
+
+
+def wants_one(b: Bot) -> bool:
+    """There is a pet to look after: a chosen one, or the highest one is asked for and we own pets."""
+    return bool(chosen(b)) or by_level(b) and bool(owned(b))
+
+
+def rank_by_level(b: Bot, rows: list[Pet] | None = None) -> None:
+    """With pet_best and no pet ticked: read each pet's level from its description, once, and put the
+    pets in order, the highest first (a tie: the pet list's order). Nothing is chosen until every pet
+    has been looked at; one whose description never came isn't taken until it does. The order is
+    kept for the run only: the player's ticks are left as they are."""
+    if not by_level(b):
+        return
+    rows = owned(b) if rows is None else rows
+    rows = [r for r in rows if r.get("name")]
+    if len(rows) > 1:                     # the only pet there is needs no reading
+        _read_levels(b, rows)
+    levels: dict[int, int] = b.__dict__.get("pet_levels", {})
+    tried: dict[int, float] = b.__dict__.get("pet_level_tried", {})
+    if len(rows) > 1:
+        if any(r["id"] not in levels and r["id"] not in tried for r in rows):
+            return
+        rows = sorted((r for r in rows if r["id"] in levels), key=lambda r: -levels[r["id"]])
+    b.best_ids = [r["id"] for r in rows]
+    b.best_pets = [r["name"] for r in rows]
+
+
+def _busy(b: Bot) -> bool:
+    """Not the moment to move the bag's cursor: the arrow keys walk us in a fight and browse a menu."""
+    return bool(b.in_fight or b.attackers() or b.dialog().get("open"))
+
+
+def _read_levels(b: Bot, rows: list[Pet]) -> None:
+    """The pet panel's cursor onto each pet whose level isn't known (one that gave none: again after
+    DESCRIBE_RETRY), and its level from what the game says. A fight stops it; the rest comes later."""
+    levels: dict[int, int] = b.__dict__.setdefault("pet_levels", {})
+    tried: dict[int, float] = b.__dict__.setdefault("pet_level_tried", {})
+    clock = clock_for(b)
+    todo = [i for i, r in enumerate(rows)
+            if r["id"] not in levels and clock.time() - tried.get(r["id"], -math.inf) >= DESCRIBE_RETRY]
+    if not todo or _busy(b):
+        return
+    from . import chores           # chores uses the town errands, which use the whole Bot
+    missed: list[str] = []
+    for i in todo:
+        if _busy(b):
+            break
+        r = rows[i]
+        since = chores.said_mark(b)
+        if not _land(b, i, len(rows)):
+            tried.update({rows[j]["id"]: clock.time() for j in todo})   # no panel: not at every look
+            break
+        b.sleep(LEVEL_WAIT)
+        tried[r["id"]] = clock.time()
+        b.pet_cursor_on = r["id"]
+        # (the last answer: rows passed on the way are answered too)
+        found = [int(m.group(2)) for m in map(DESCRIPTION.match, chores.said_since(b, since))
+                 if m and same_pet(m.group(1), r["name"])]
+        if found:
+            levels[r["id"]] = found[-1]
+        else:
+            missed.append(r["name"])
+    b.goto_panel(0)
+    if missed:
+        told = getattr(b, "told_pet_level", False)
+        b.told_pet_level = True
+        b.log(_("couldn't read the level of {pet} - trying again in 5 minutes", pet=", ".join(missed)),
+              speak=not told)
+
+
+def _land(b: Bot, i: int, size: int) -> bool:
+    """The pet panel's cursor onto row i so that the game sends that pet's description, which it only
+    does when the cursor lands: already on it, it steps off first."""
+    u = b.goto_panel(3)
+    if u is not None and u.get("cursor") == i and size > 1:
+        b.key(b.p["bag_down"])
+        b.sleep(0.12)
+    return b.panel_cursor(3, i, size)
 
 
 def adopt(b: Bot) -> str | None:
@@ -152,22 +251,35 @@ def adopt(b: Bot) -> str | None:
     return out["name"]
 
 
+def _in_order(b: Bot, rows: list[Pet]) -> list[Pet]:
+    """The chosen pets the game lists, best first. The highest ones go by their id: two pets may share
+    a name."""
+    if by_level(b) and getattr(b, "best_ids", None):
+        by_id = {r["id"]: r for r in rows}
+        return [by_id[i] for i in b.best_ids if i in by_id]
+    by_name = {r["name"]: r for r in rows}
+    return [by_name[name] for name in chosen(b) if name in by_name]
+
+
 def wanted(b: Bot, rows: list[Pet]) -> Pet | None:
     """The first pet in the player's order that is ready now: when the first is dead or cooling
     down, the second comes out, and so on."""
     now = clock_for(b).time()
-    by_name = {r["name"]: r for r in rows}
-    for name in chosen(b):
-        r = by_name.get(name)
-        if r and state(r, clock_for(b)) == "ready" and b.pets_refused.get(r["id"], 0) < now:
-            return r
-    return None
+    return next((r for r in _in_order(b, rows)
+                 if state(r, clock_for(b)) == "ready" and b.pets_refused.get(r["id"], 0) < now), None)
 
 
 def _rank(b: Bot, r: Pet) -> int:
     """A pet's place in the player's order (lower is better); unticked pets rank last."""
+    if by_level(b) and getattr(b, "best_ids", None):
+        return b.best_ids.index(r["id"]) if r["id"] in b.best_ids else len(b.best_ids)
     order = chosen(b)
     return order.index(r["name"]) if r["name"] in order else len(order)
+
+
+def _unranked(b: Bot, r: Pet) -> bool:
+    """A pet whose level isn't known (its description never came) isn't put away on a guess."""
+    return by_level(b) and bool(getattr(b, "best_ids", None)) and r["id"] not in b.best_ids
 
 
 def _press(b: Bot, rows: list[Pet], pet: Pet, want_state: str) -> bool:
@@ -188,7 +300,7 @@ def keep_out(b: Bot) -> None:
     every pet has its own cooldown after dying (paid pets 10 minutes, free ones 30), and the pet
     list tells us when each one is ready. So the moment a pet higher in the order is ready again,
     it replaces whatever is out - even if that one is still alive."""
-    if not chosen(b):
+    if not (chosen(b) or by_level(b)):
         return
     now = clock_for(b).time()
     if now - getattr(b, "pet_checked", 0) < CHECK_EVERY:
@@ -197,10 +309,14 @@ def keep_out(b: Bot) -> None:
     rows = owned(b)
     if not rows:
         return
+    b.pet_cursor_on = None
+    rank_by_level(b, rows)
+    if not chosen(b):
+        return
     out = next((r for r in rows if state(r, clock_for(b)) == "out"), None)
     b.pet_out = out
     best = wanted(b, rows)            # the first ticked pet that is ready right now
-    if out and (best is None or _rank(b, out) <= _rank(b, best)):
+    if out and (best is None or _rank(b, out) <= _rank(b, best) or _unranked(b, out)):
         return                        # what is out is already the best we can have
     if best is None:
         if not getattr(b, "pet_said_waiting", False):
@@ -227,6 +343,8 @@ def keep_out(b: Bot) -> None:
         b.log(_("summoned {pet}", pet=best["name"]))
         b.pet_out = dict(best, usable_at=-1)
         b.pet_described = {best["id"]: clock_for(b).time()}   # the cursor landed on it: its description came
+        if getattr(b, "pet_cursor_on", None) == best["id"]:   # it was on it already (a level read): none came
+            b.pet_described = {}
         return
     b.pets_refused[best["id"]] = clock_for(b).time() + REFUSED_FOR
     b.log(_("{pet} didn't come out (no pets allowed here?) - trying again later", pet=best["name"]))
@@ -347,12 +465,7 @@ def describe(b: Bot) -> None:
     i = next((n for n, r in enumerate(rows) if r["id"] == out["id"]), None)
     if i is None:
         return
-    u = b.goto_panel(3)
-    if u is not None and u.get("cursor") == i and len(rows) > 1:
-        # already on it: the description only comes when the cursor lands, so step off first
-        b.key(b.p["bag_down"])
-        b.sleep(0.12)
-    if b.panel_cursor(3, i, len(rows)):
+    if _land(b, i, len(rows)):
         b.sleep(0.5)
     b.goto_panel(0)
 

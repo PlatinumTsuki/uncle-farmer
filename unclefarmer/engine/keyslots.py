@@ -271,7 +271,7 @@ def wanted_items(bot: Bot) -> list[str]:
     chosen HP and MP potions, the pet's (with a pet ticked: in a fight only a hotkey can give the
     pet a potion, and pets died with plenty in the bag), the toolbox that fits, the hearthstone."""
     out: list[str] = []
-    kinds = ("hp", "mp") + (("pet_hp", "pet_mp") if pets.chosen(bot) else ())
+    kinds = ("hp", "mp") + (("pet_hp", "pet_mp") if pets.wants_one(bot) else ())
     for kind in kinds:
         key, name = bot.potion(kind)
         if name and not key:

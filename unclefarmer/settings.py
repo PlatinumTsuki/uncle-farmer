@@ -251,6 +251,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "hazard_exit_power": 10,  # leave the zone when fusion power drops to this (6 to 90)
     "hazard_back_power": 100,  # go back in once it is back to this (20 to 100, at least 10 above the leave line)
     "pets": [],               # pets in order, [{"name", "use"}]: the first ticked one that is ready comes out
+    "pet_best": False,        # with none ticked, take out the highest pet (its level read from its description)
     # Talents (engine/talents.py): off until the player ticks it - every reset costs 200 arnebia a point.
     "farm_talents": False,    # put on farm_talent_list at a talent master before a run farms
     "farm_talent_list": [],   # talent names to have on while farming
@@ -526,6 +527,7 @@ class Profile(BaseModel):
     hazard_exit_power: int = PROFILE_DEFAULTS["hazard_exit_power"]
     hazard_back_power: int = PROFILE_DEFAULTS["hazard_back_power"]
     pets: list[Any] = PROFILE_DEFAULTS["pets"]
+    pet_best: bool = PROFILE_DEFAULTS["pet_best"]
     farm_talents: bool = PROFILE_DEFAULTS["farm_talents"]
     farm_talent_list: list[str] = PROFILE_DEFAULTS["farm_talent_list"]
     talents_back: bool = PROFILE_DEFAULTS["talents_back"]

@@ -7822,6 +7822,9 @@ msgstr ""
 msgid "With more than one spot:"
 msgstr "Com mais de um local:"
 
+msgid "With no pet ticked, take out my h&ighest pet"
+msgstr "Sem mascote marcado, tirar o de maior &nível"
+
 msgid "With one spot, the bot farms there until the plan stops (When to stop)."
 msgstr "Com um único local, o bot coleta ali até o plano parar (Quando parar)."
 
@@ -8901,6 +8904,9 @@ msgstr ""
 
 msgid "couldn't read the file: {err}"
 msgstr "não foi possível ler o arquivo: {err}"
+
+msgid "couldn't read the level of {pet} - trying again in 5 minutes"
+msgstr "não foi possível ler o nível de {pet} - nova tentativa em 5 minutos"
 
 msgid ""
 "couldn't read the server's announcements (the notices menu): looking again at the next one"
@@ -15959,6 +15965,9 @@ msgstr "{zone} em {map} é perigosa: o bot fica fora dela"
 
 #~ msgid "When nothing is killed for a while, try elsewhere, then stop"
 #~ msgstr "Quando nada é morto por um tempo, tentar em outro lugar e depois parar"
+
+#~ msgid "With no pet ticked, take out my highest &pet"
+#~ msgstr "Sem mascote marcado, tirar o de maior &nível"
 
 #~ msgid "about {price}"
 #~ msgstr "cerca de {price}"

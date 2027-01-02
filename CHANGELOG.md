@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Your highest pet with none ticked** (untested in game)
+
+- A new box, **With no pet ticked, take out my highest pet** (Character settings, Travel and pets; off by default): the pet list gives no level, so each pet's description is read once between fights, and the highest one ready comes out.
+
 **The Mage's own way of fighting** (its sounds, ranges and timings measured in game; not yet played by the bot)
 
 - The Mage has a profile of its own, as the Elf and the other studied classes do.

@@ -1293,6 +1293,10 @@ The same intervals apply when the game refuses the beast at the entrance of a da
 
 The Log tab reports the failed attempt and reports again when the beast is finally activated.
 
+**Which pet comes out**
+
+The ticked pets come out, the first ready one first. With none ticked, no pet is taken out, unless you tick **With no pet ticked, take out my highest pet** (Character → Settings → Travel and pets; off by default). The game's pet list gives no level, so the bot then reads each pet's description once per run, between fights, and takes out the highest one that is ready. When a higher one is ready again, it takes the place of the one out. Two pets of the same level go by the order of the pet list. A pet whose description doesn't come is not taken until it does, and the bot says so. Your ticks are left as they are. A pet eats potions and Rice Rolls, which is why the box is off by default.
+
 **Protecting your pet**
 
 Uncle Farmer also monitors your pet's HP.

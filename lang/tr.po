@@ -7761,6 +7761,9 @@ msgstr ""
 msgid "With more than one spot:"
 msgstr "Birden fazla noktayla:"
 
+msgid "With no pet ticked, take out my h&ighest pet"
+msgstr "İşaretli evcil hayvan yoksa en yüksek seviyelisini çıka&r"
+
 msgid "With one spot, the bot farms there until the plan stops (When to stop)."
 msgstr ""
 "Tek noktayla bot, plan durana kadar orada farm yapar (Ne zaman durulsun)."
@@ -8827,6 +8830,9 @@ msgstr "farm öncesi çantadaki ekipman okunamadı: şimdilik hiçbiri atılmıy
 
 msgid "couldn't read the file: {err}"
 msgstr "dosya okunamadı: {err}"
+
+msgid "couldn't read the level of {pet} - trying again in 5 minutes"
+msgstr "{pet} seviyesi okunamadı - 5 dakika sonra yeniden denenecek"
 
 msgid ""
 "couldn't read the server's announcements (the notices menu): looking again at the next one"
@@ -15758,6 +15764,9 @@ msgstr "{map} haritasındaki {zone} bölgesi tehlikeli: bot oraya girmiyor"
 
 #~ msgid "When nothing is killed for a while, try elsewhere, then stop"
 #~ msgstr "Bir süre hiçbir şey öldürülmezse başka yerde dene, sonra dur"
+
+#~ msgid "With no pet ticked, take out my highest &pet"
+#~ msgstr "İşaretli evcil hayvan yoksa en yüksek seviyelisini çıka&r"
 
 #~ msgid "about {price}"
 #~ msgstr "yaklaşık {price}"

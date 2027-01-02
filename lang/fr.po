@@ -7864,6 +7864,9 @@ msgstr ""
 msgid "With more than one spot:"
 msgstr "Avec plusieurs lieux :"
 
+msgid "With no pet ticked, take out my h&ighest pet"
+msgstr "Sans familier coché, sortir celui de plus haut &niveau"
+
 msgid "With one spot, the bot farms there until the plan stops (When to stop)."
 msgstr ""
 "Avec un seul lieu, le bot y farme jusqu'à l'arrêt du plan (Quand s'arrêter)."
@@ -8946,6 +8949,9 @@ msgstr ""
 
 msgid "couldn't read the file: {err}"
 msgstr "impossible de lire le fichier : {err}"
+
+msgid "couldn't read the level of {pet} - trying again in 5 minutes"
+msgstr "impossible de lire le niveau de {pet} - nouvel essai dans 5 minutes"
 
 msgid ""
 "couldn't read the server's announcements (the notices menu): looking again at the next one"
@@ -16127,6 +16133,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgid "When nothing is killed for a while, try elsewhere, then stop"
 #~ msgstr ""
 #~ "Quand rien n'est tué pendant un moment, essayer ailleurs, puis s'arrêter"
+
+#~ msgid "With no pet ticked, take out my highest &pet"
+#~ msgstr "Sans familier coché, sortir celui de plus haut &niveau"
 
 #~ msgid "a chest in {zone}: left alone"
 #~ msgstr "un coffre dans {zone} : on le laisse"

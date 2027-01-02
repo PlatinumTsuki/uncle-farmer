@@ -7370,6 +7370,9 @@ msgstr ""
 msgid "With more than one spot:"
 msgstr ""
 
+msgid "With no pet ticked, take out my h&ighest pet"
+msgstr ""
+
 msgid "With one spot, the bot farms there until the plan stops (When to stop)."
 msgstr ""
 
@@ -8364,6 +8367,9 @@ msgid ""
 msgstr ""
 
 msgid "couldn't read the file: {err}"
+msgstr ""
+
+msgid "couldn't read the level of {pet} - trying again in 5 minutes"
 msgstr ""
 
 msgid ""

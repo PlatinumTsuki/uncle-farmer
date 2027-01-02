@@ -7810,6 +7810,9 @@ msgstr "Heal skill ke saath, red &potions sirf HP (%) se neeche:"
 msgid "With more than one spot:"
 msgstr "Ek se zyada jagah hon to:"
 
+msgid "With no pet ticked, take out my h&ighest pet"
+msgstr "Koi pet ticked na ho to sab se &bare level wala pet nikalein"
+
 msgid "With one spot, the bot farms there until the plan stops (When to stop)."
 msgstr ""
 "Ek jagah ho to bot wahan kheti karta hai jab tak mansooba na ruke (Kab rokna hai)."
@@ -8886,6 +8889,9 @@ msgstr ""
 
 msgid "couldn't read the file: {err}"
 msgstr "file parh nahin saka: {err}"
+
+msgid "couldn't read the level of {pet} - trying again in 5 minutes"
+msgstr "{pet} ka level nahin parha ja saka - 5 minute baad dobara koshish hogi"
 
 msgid ""
 "couldn't read the server's announcements (the notices menu): looking again at the next one"
@@ -16037,6 +16043,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "When nothing is killed for a while, try elsewhere, then stop"
 #~ msgstr "Jab kuch der koi kill na ho, kahin aur try karo, phir ruk jao"
+
+#~ msgid "With no pet ticked, take out my highest &pet"
+#~ msgstr "Koi pet ticked na ho to sab se &bare level wala pet nikalein"
 
 #~ msgid "a chest in {zone}: left alone"
 #~ msgstr "{zone} mein ek chest: chhor rahe hain"

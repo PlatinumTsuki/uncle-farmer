@@ -209,7 +209,7 @@ def supply_rules(b: Bot, cfg: dict[str, Any]) -> tuple[list[dict[str, Any]], lis
         want = int(cfg["supplies"][kind].get("min") or 0)
         if want <= 0:
             continue
-        if kind.startswith("pet_") and not pets.chosen(b):
+        if kind.startswith("pet_") and not pets.wants_one(b):
             continue
         if kind == "mp" and not b.p.get("mp_use", True):
             continue
@@ -270,6 +270,7 @@ def pet_ready(b: Bot) -> None:
     soon (PET_WAIT), looking after ourselves meanwhile; a summon the game didn't take is tried
     once more after the server's gap between such changes. A pet that was out already has its
     description read here, not between two fights inside."""
+    pets.rank_by_level(b)                 # pet_best: the levels read here, not between two fights inside
     names = pets.chosen(b)
     if not names:
         return
@@ -605,7 +606,7 @@ def choose_pet(b: Bot, cfg: dict[str, Any]) -> None:
     pet = pets.adopt(b)
     if pet:
         b.log(_("no pet ticked in Character, Settings - looking after {pet}, the one out now", pet=pet))
-    elif not pets.chosen(b):
+    elif not (pets.chosen(b) or pets.by_level(b)):
         b.log(_("no pet out and none ticked in Character, Settings - going without one"), speak=True)
 
 
