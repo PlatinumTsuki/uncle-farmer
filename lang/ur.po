@@ -9980,17 +9980,34 @@ msgstr ""
 msgid "line {n}: died every time I tried it"
 msgstr "line {n}: jitni baar koshish ki maut hui"
 
+msgid "line {n}: no menu line like \"{want}\""
+msgstr "line {n}: \"{want}\" jaisi koi menu line nahi hai"
+
+msgid "line {n}: no worn piece like \"{want}\""
+msgstr "line {n}: \"{want}\" jaisa koi pehna hua piece nahi hai"
+
 msgid "line {n}: not sent to {room}: the character is in no gang"
 msgstr "line {n}: {room} ko nahin bheja: character kisi gang mein nahin"
 
 msgid "line {n}: not sent to {room}: {why}"
 msgstr "line {n}: {room} ko nahin bheja: {why}"
 
+msgid ""
+"line {n}: read_item can't read a description in this game: restart the game for the new agent"
+msgstr ""
+"line {n}: read_item is game mein description nahi parh sakta: naye agent ke liye game restart karein"
+
 msgid "line {n}: subs are nested more than {max} calls deep"
 msgstr "line {n}: subs {max} calls se zyada gehri nested hain"
 
 msgid "line {n}: the chat line is cut to {most} characters"
 msgstr "line {n}: chat line {most} haroof tak kaat di gayi"
+
+msgid "line {n}: the game didn't say what you are wearing"
+msgstr "line {n}: game ne nahi bataya ke aap ne kya pehna hua hai"
+
+msgid "line {n}: the game gave no description of {item}"
+msgstr "line {n}: game ne {item} ki description nahi di"
 
 msgid "line {n}: the game's answer has no {name}"
 msgstr "line {n}: game ke jawab mein {name} nahi hai"
@@ -11169,6 +11186,12 @@ msgstr "{made} ko parhi: {lots} lots mein {items} cheezein"
 
 msgid "read {n} friends from the game for team requests"
 msgstr "team ki darkhwaston ke liye game se {n} dost parhe"
+
+msgid "read_item what? write: read_item Sunfire boots"
+msgstr "kya read_item karna hai? likhein: read_item Sunfire boots"
+
+msgid "read_menu what? write: read_menu Price"
+msgstr "kya read_menu karna hai? likhein: read_menu Price"
 
 msgid "reading the whole market..."
 msgstr "poori market parh raha hai..."

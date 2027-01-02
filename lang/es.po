@@ -10034,11 +10034,22 @@ msgstr ""
 msgid "line {n}: died every time I tried it"
 msgstr "línea {n}: murió cada vez que lo intenté"
 
+msgid "line {n}: no menu line like \"{want}\""
+msgstr "línea {n}: no hay ninguna línea del menú como \"{want}\""
+
+msgid "line {n}: no worn piece like \"{want}\""
+msgstr "línea {n}: no llevas puesta ninguna pieza como \"{want}\""
+
 msgid "line {n}: not sent to {room}: the character is in no gang"
 msgstr "línea {n}: no enviado a {room}: el personaje no está en ningún gang"
 
 msgid "line {n}: not sent to {room}: {why}"
 msgstr "línea {n}: no enviado a {room}: {why}"
+
+msgid ""
+"line {n}: read_item can't read a description in this game: restart the game for the new agent"
+msgstr ""
+"línea {n}: read_item no puede leer descripciones en este juego: reinicia el juego para cargar el agente nuevo"
 
 msgid "line {n}: subs are nested more than {max} calls deep"
 msgstr ""
@@ -10046,6 +10057,12 @@ msgstr ""
 
 msgid "line {n}: the chat line is cut to {most} characters"
 msgstr "línea {n}: la línea del chat se corta a {most} caracteres"
+
+msgid "line {n}: the game didn't say what you are wearing"
+msgstr "línea {n}: el juego no dijo lo que llevas puesto"
+
+msgid "line {n}: the game gave no description of {item}"
+msgstr "línea {n}: el juego no dio la descripción de {item}"
 
 msgid "line {n}: the game's answer has no {name}"
 msgstr "línea {n}: la respuesta del juego no tiene {name}"
@@ -11227,6 +11244,12 @@ msgstr "leído {made}: {items} objetos en {lots} lotes"
 
 msgid "read {n} friends from the game for team requests"
 msgstr "se leyeron {n} amigos del juego para las solicitudes de equipo"
+
+msgid "read_item what? write: read_item Sunfire boots"
+msgstr "¿read_item de qué? escribe: read_item Sunfire boots"
+
+msgid "read_menu what? write: read_menu Price"
+msgstr "¿read_menu de qué? escribe: read_menu Price"
 
 msgid "reading the whole market..."
 msgstr "leyendo todo el mercado..."

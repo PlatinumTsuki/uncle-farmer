@@ -9917,17 +9917,34 @@ msgstr "satır {n}: {item} kullanılamadı (çantada yok ya da oyun almadı)"
 msgid "line {n}: died every time I tried it"
 msgstr "{n}. satır: her denediğimde öldüm"
 
+msgid "line {n}: no menu line like \"{want}\""
+msgstr "{n}. satır: \"{want}\" gibi bir menü satırı yok"
+
+msgid "line {n}: no worn piece like \"{want}\""
+msgstr "{n}. satır: \"{want}\" gibi giyilen bir parça yok"
+
 msgid "line {n}: not sent to {room}: the character is in no gang"
 msgstr "satır {n}: {room} odasına gönderilmedi: karakter hiçbir gang'de değil"
 
 msgid "line {n}: not sent to {room}: {why}"
 msgstr "satır {n}: {room} odasına gönderilmedi: {why}"
 
+msgid ""
+"line {n}: read_item can't read a description in this game: restart the game for the new agent"
+msgstr ""
+"{n}. satır: read_item bu oyunda açıklama okuyamıyor: yeni ajan için oyunu yeniden başlatın"
+
 msgid "line {n}: subs are nested more than {max} calls deep"
 msgstr "{n}. satır: sub'lar {max} çağrıdan derin iç içe"
 
 msgid "line {n}: the chat line is cut to {most} characters"
 msgstr "satır {n}: sohbet satırı {most} karakterde kesildi"
+
+msgid "line {n}: the game didn't say what you are wearing"
+msgstr "{n}. satır: oyun ne giydiğinizi söylemedi"
+
+msgid "line {n}: the game gave no description of {item}"
+msgstr "{n}. satır: oyun {item} için açıklama vermedi"
 
 msgid "line {n}: the game's answer has no {name}"
 msgstr "{n}. satır: oyunun yanıtında {name} yok"
@@ -11080,6 +11097,12 @@ msgstr "{made} tarihinde okundu: {lots} partide {items} eşya"
 
 msgid "read {n} friends from the game for team requests"
 msgstr "takım istekleri için oyundan {n} arkadaş okundu"
+
+msgid "read_item what? write: read_item Sunfire boots"
+msgstr "neyi read_item edeyim? şöyle yaz: read_item Sunfire boots"
+
+msgid "read_menu what? write: read_menu Price"
+msgstr "neyi read_menu edeyim? şöyle yaz: read_menu Price"
 
 msgid "reading the whole market..."
 msgstr "tüm pazar okunuyor..."

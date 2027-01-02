@@ -9402,16 +9402,32 @@ msgstr ""
 msgid "line {n}: died every time I tried it"
 msgstr ""
 
+msgid "line {n}: no menu line like \"{want}\""
+msgstr ""
+
+msgid "line {n}: no worn piece like \"{want}\""
+msgstr ""
+
 msgid "line {n}: not sent to {room}: the character is in no gang"
 msgstr ""
 
 msgid "line {n}: not sent to {room}: {why}"
 msgstr ""
 
+msgid ""
+"line {n}: read_item can't read a description in this game: restart the game for the new agent"
+msgstr ""
+
 msgid "line {n}: subs are nested more than {max} calls deep"
 msgstr ""
 
 msgid "line {n}: the chat line is cut to {most} characters"
+msgstr ""
+
+msgid "line {n}: the game didn't say what you are wearing"
+msgstr ""
+
+msgid "line {n}: the game gave no description of {item}"
 msgstr ""
 
 msgid "line {n}: the game's answer has no {name}"
@@ -10515,6 +10531,12 @@ msgid "read {made}: {items} items in {lots} lots"
 msgstr ""
 
 msgid "read {n} friends from the game for team requests"
+msgstr ""
+
+msgid "read_item what? write: read_item Sunfire boots"
+msgstr ""
+
+msgid "read_menu what? write: read_menu Price"
 msgstr ""
 
 msgid "reading the whole market..."
