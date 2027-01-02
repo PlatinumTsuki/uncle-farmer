@@ -368,9 +368,11 @@ class ElfFire:
         return adjust_pyroblast_target(self, choice, v, lambda: pyroblast_wasted_on(self.book, target, v))
 
     def other_channel(self, choice: Skill) -> bool:
-        """The choice is the channel the pack doesn't call for: not pressed."""
+        """The choice is the channel the pack doesn't call for: not pressed. Not so for one cast as it
+        is (plain): the pick chose it (plain_pick), or the player's "Whenever it's ready"."""
         chain = self.chain
-        return choice["name"] in CHANNEL_SKILLS and chain is not None and choice["name"] != chain.channel_name()
+        return (choice["name"] in CHANNEL_SKILLS and chain is not None and not self.plain()
+                and choice["name"] != chain.channel_name())
 
     def release_first(self, choice: Skill, release: Skill, now: float, in_range: Callable[[Skill], bool],
                       target_check: Callable[[Skill], bool] | None) -> Skill | None:

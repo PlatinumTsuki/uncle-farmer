@@ -279,6 +279,11 @@ def test_a_plain_channel_is_an_ordinary_one_to_the_fight(clock: Clock) -> None:
     assert sb.channel_broken(sb.skill("Pyroblast") or {}, clock.now)
 
 
+def test_a_ready_channel_is_cast_whatever_the_pack_when_ticked(clock: Clock) -> None:
+    sb, snap, mob = plain_elf(clock, pack=3, skill_use={"Pyroblast": "ready"})
+    assert name_of(sb.pick(snap, mob)) == "Pyroblast"   # the player's choice, with no silent turn
+
+
 def test_ready_without_the_talent_is_not_said_left_out_when_ticked(clock: Clock) -> None:
     sb, _snap, _mob = plain_elf(clock, skill_use={"Pyroblast": "ready"})
     assert sb.fire is not None
