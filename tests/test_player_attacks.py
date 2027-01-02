@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from conftest import Clock, as_bot, returning
 from test_flee import Fleer
-from test_health import H
+from test_health import H, low_red
 from unclefarmer import settings
 from unclefarmer.clock import CLOCK
 from unclefarmer.engine import players
@@ -220,7 +220,7 @@ def test_the_bots_own_look_after_leaves_only_for_who_ticked_it(ticked: bool) -> 
 
     h = Looking({"leave_on_player_attack": ticked, "repair_with": "off"})
     h.held = set()
-    h._me = {"hp": 1000, "maxhp": 1000}
+    low_red(h, hp=1000)
     if ticked:
         with pytest.raises(LosingFight):
             h.look_after()
