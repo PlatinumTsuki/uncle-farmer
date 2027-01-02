@@ -2106,8 +2106,8 @@ class SkillBook:
         message). free: the global cooldown's wait, for the skills outside it (Scorch, Concentrated
         Will: they cost no attack); else the others, between two attacks. shields: only those, on a
         walk too (move_guard)."""
-        if fight is None or not self.b.p.get("use_buffs", True):
-            return None
+        if fight is None or not self.b.p.get("use_buffs", True) or (free and self.channel_left(now)):
+            return None          # (a free one while a channel of ours runs may cut it short)
         # between two attacks: not on a shot on the way (the fight itself puts them up), nor while
         # following someone (buffs wait for their message); a free one costs no attack, so it goes
         # anyway, as the general free buff always did

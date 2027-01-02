@@ -318,6 +318,17 @@ def test_a_dead_monster_ends_the_wait_for_the_channel(clock: Clock) -> None:
     assert not sb.channel_left(clock.now)
 
 
+def test_no_free_buff_goes_while_a_channel_runs(clock: Clock) -> None:
+    _g, b, sb = channel_book(clock, ["Fireball", "Sear", "Scorch"])
+    sb.pressed(sb.skill("Sear") or {}, clock.now)
+    clock.advance(0.3)
+    me = b.me()
+    assert sb.class_press(me, clock.now, (False, 0), free=True) is None     # Scorch, outside the cooldown
+    b.hp -= 500                                                             # broken: it goes
+    press = sb.class_press(b.me(), clock.now, (False, 0), free=True)
+    assert press is not None and press[1] == "Scorch"
+
+
 def test_a_freed_channel_is_no_channel_to_wait_for(clock: Clock) -> None:
     _g, _b, sb = channel_book(clock, ["Fireball", "Pyroblast"])
     assert sb.fire is not None
